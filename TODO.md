@@ -25,3 +25,7 @@
 ### Security/Privacy
 - Check between stubby vs local VPN to send all traffic trought Tor.
 - Add MITM to use as firewall
+
+### QOL
+- Add copy paste in windowed
+- Add fix big pastes into vim (need to investigate where the problem is)

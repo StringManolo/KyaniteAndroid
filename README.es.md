@@ -4,6 +4,8 @@
 
 Una alternativa a Termux para usuarios avanzados: [**Kyanite**](https://github.com/StringManolo/Kyanite), un pequeño rootfs con seguridad de memoria, escrito en Rust, que incluye `kpkg` y Brush, funcionando en Android. Está construido a partir de [KotlinApkTemplate](https://github.com/StringManolo/KotlinApkTemplate) y compilado íntegramente mediante GitHub Actions. Es un fork de [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android).
 
+![Demo](KyaniteDemoGIF.gif)
+
 🌐 **[Sitio web oficial](https://stringmanolo.github.io/KyaniteAndroid/)** · Introducción para usuarios, capturas de pantalla, características y guía de descarga.
 
 📱 **[Descargar Kyanite para Android](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)**

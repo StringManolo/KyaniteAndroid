@@ -29,3 +29,5 @@
 ### QOL
 - Add copy paste in windowed
 - Add fix big pastes into vim (need to investigate where the problem is)
+- Add programable incremental securiry copies (in the future, cloud too)
+- Avoid Android closing the app when low memory (wake lock dosn't seem to do it)

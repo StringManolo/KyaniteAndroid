@@ -467,6 +467,12 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
             }
         }
     }
+
+    override fun setTerminalShellPid(session: TerminalSession, pid: Int) {
+        // TerminalSession already tracks its own PID.
+        // Kyanite does not use Termux's ExecutionCommand/session model.
+    }
+
     override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
         if (Cfg.blockClipboard) return
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", text))

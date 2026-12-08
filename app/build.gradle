@@ -80,8 +80,12 @@ android {
 
 dependencies {
   implementation 'androidx.core:core-ktx:1.12.0'
-  implementation 'com.github.termux.termux-app:terminal-view:v0.118.0'
-  implementation 'com.github.termux.termux-app:terminal-emulator:v0.118.0'
+  implementation 'androidx.annotation:annotation:1.9.0'
+
+  // This are Termux libs from my own Termux fork. I needed to do some changes to instance some classes to fix some copy paste bugs that Termux has. Also pinning versions and controlling my own Termux fork prevents supply chain attacks as the libs are pined in the release of my fork. This libs are downloaded by the workflow of KyaniteAndroid 
+  implementation files('libs/terminal-emulator.aar')
+  implementation files('libs/terminal-view.aar')
+
   implementation 'org.apache.commons:commons-compress:1.21'
   implementation 'org.tukaani:xz:1.9'
 

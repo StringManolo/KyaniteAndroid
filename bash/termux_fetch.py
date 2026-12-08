@@ -6,6 +6,13 @@
       --bin 'usr/libexec/proot/loader=libproot-loader.so' \
       --bin 'usr/libexec/proot/loader32=libproot-loader32.so?'      (trailing ? = optional)
 
+  termux_fetch.py --out build-vm/engine --pkg qemu-system-aarch64-headless \\
+      --bin usr/bin/qemu-system-aarch64=qemu-system-aarch64
+
+With --out DIR (relative to the repo root) everything goes to DIR instead of app/src/main/jniLibs/<abi>. That is how QEMU
+is fetched: it is NOT shipped as a jniLib any more but packed (with its libraries, the kernel and the initramfs) into one
+xz archive by bash/pack_vm_engine.sh, and unpacked by the app the first time the VM is used.
+
 Every package listed (and its Depends closure) is downloaded, sha256-checked against the repo index and
 extracted. Executables are copied to app/src/main/jniLibs/<abi>/<dst>. Non-system shared libraries they
 need (found by walking DT_NEEDED) are copied with flat names (libfoo.so.1 -> libfoo.so), NEEDED entries are
@@ -20,7 +27,7 @@ REPO = "https://packages.termux.dev/apt/termux-main"
 ARCH = os.environ.get("TERMUX_ARCH", "aarch64")
 ABI_DIR = {"aarch64": "arm64-v8a", "arm": "armeabi-v7a"}[ARCH]
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "app/src/main/jniLibs" / ABI_DIR
+OUT = ROOT / "app/src/main/jniLibs" / ABI_DIR   # overridden by --out
 INFO = ROOT / "build-info"
 
 
@@ -90,10 +97,16 @@ def is_dynamic(elf):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--clean", action="store_true", help="wipe jniLibs first")
+    ap.add_argument("--clean", action="store_true", help="wipe the output directory first")
+    ap.add_argument("--out", help="output directory relative to the repo root (default: app/src/main/jniLibs/<abi>)")
     ap.add_argument("--pkg", action="append", required=True)
     ap.add_argument("--bin", action="append", required=True, help="path-in-prefix=destname[?]")
     a = ap.parse_args()
+    global OUT
+    if a.out:
+        OUT = (ROOT / a.out).resolve()
+        if ROOT not in OUT.parents:
+            sys.exit("--out must stay inside the repository")
 
     pk = parse(load_index())
     names = closure(pk, a.pkg)
@@ -118,7 +131,7 @@ def main():
         shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True, exist_ok=True)
 
-    patch_list, queue = [], []
+    patch_list, queue, exes = [], [], set()
     for spec in a.bin:
         src, dst = spec.split("=", 1)
         optional = dst.endswith("?")
@@ -130,6 +143,7 @@ def main():
                 continue
             sys.exit(f"binary not found in packages: {src}")
         shutil.copy2(real(found, x), OUT / dst)
+        exes.add(dst)
         if is_dynamic(OUT / dst):
             patch_list.append(OUT / dst)
             queue.append(OUT / dst)
@@ -157,7 +171,7 @@ def main():
         for so, new in renames.items():
             if so != new:
                 subprocess.check_call(["patchelf", "--replace-needed", so, new, str(elf)])
-        if not elf.name.startswith(("libproot", "libqemu")):
+        if elf.name not in exes and not elf.name.startswith(("libproot", "libqemu")):
             subprocess.check_call(["patchelf", "--set-soname", elf.name, str(elf)])
         subprocess.check_call(["patchelf", "--set-rpath", "$ORIGIN", str(elf)])
         print(elf.name, "NEEDED:", needed(elf))

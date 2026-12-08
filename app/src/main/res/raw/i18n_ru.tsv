@@ -349,3 +349,19 @@ Custom	Своя
 Vim: delek (light)	Vim: delek (светлая)
 Vim: morning (light)	Vim: morning (светлая)
 Vim: peachpuff (light)	Vim: peachpuff (светлая)
+Unpacking the VM engine (first VM start only)…	Распаковка движка ВМ (только при первом запуске ВМ)…
+Installing Kyanite (first run only)…	Установка Kyanite (только при первом запуске)…
+✓ Installing updates is allowed.	✓ Установка обновлений разрешена.
+✗ Not allowed yet: updates will download but cannot be installed until you allow it.	✗ Пока не разрешено: обновления будут загружаться, но не смогут установиться, пока вы не разрешите.
+Allow installing updates	Разрешить установку обновлений
+Android needs your permission before Kyanite can install updates. Without it the update is downloaded but the installation never starts. On the next screen enable "Allow from this source" and press back.	Android нужно ваше разрешение, чтобы Kyanite мог устанавливать обновления. Без него обновление загружается, но установка не начинается. На следующем экране включите «Разрешить установку из этого источника» и вернитесь назад.
+Open Android settings	Открыть настройки Android
+Install the downloaded update (%s)	Установить загруженное обновление (%s)
+Tap to allow installing updates and finish	Нажмите, чтобы разрешить установку обновлений и завершить
+Copy full terminal	Копировать весь терминал
+Clipboard access is blocked (Settings > Security).	Доступ к буферу обмена заблокирован (Настройки > Безопасность).
+Nothing to copy.	Нечего копировать.
+Terminal copied (%d lines).	Терминал скопирован (строк: %d).
+Copy	Копировать
+Paste	Вставить
+More…	Ещё…

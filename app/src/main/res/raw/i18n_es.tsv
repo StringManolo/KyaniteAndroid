@@ -349,3 +349,19 @@ Custom	Personalizado
 Vim: delek (light)	Vim: delek (claro)
 Vim: morning (light)	Vim: morning (claro)
 Vim: peachpuff (light)	Vim: peachpuff (claro)
+Unpacking the VM engine (first VM start only)…	Descomprimiendo el motor de la VM (solo la primera vez que se usa la VM)…
+Installing Kyanite (first run only)…	Instalando Kyanite (solo en la primera ejecución)…
+✓ Installing updates is allowed.	✓ La instalación de actualizaciones está permitida.
+✗ Not allowed yet: updates will download but cannot be installed until you allow it.	✗ Aún no permitido: las actualizaciones se descargarán pero no podrán instalarse hasta que lo permitas.
+Allow installing updates	Permitir instalar actualizaciones
+Android needs your permission before Kyanite can install updates. Without it the update is downloaded but the installation never starts. On the next screen enable "Allow from this source" and press back.	Android necesita tu permiso para que Kyanite pueda instalar actualizaciones. Sin él, la actualización se descarga pero la instalación nunca empieza. En la pantalla siguiente activa "Permitir desde esta fuente" y vuelve atrás.
+Open Android settings	Abrir los ajustes de Android
+Install the downloaded update (%s)	Instalar la actualización descargada (%s)
+Tap to allow installing updates and finish	Toca para permitir instalar actualizaciones y terminar
+Copy full terminal	Copiar todo el terminal
+Clipboard access is blocked (Settings > Security).	El acceso al portapapeles está bloqueado (Ajustes > Seguridad).
+Nothing to copy.	No hay nada que copiar.
+Terminal copied (%d lines).	Terminal copiado (%d líneas).
+Copy	Copiar
+Paste	Pegar
+More…	Más…

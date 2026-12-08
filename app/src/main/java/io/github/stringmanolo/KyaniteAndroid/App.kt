@@ -42,6 +42,12 @@ private class StrP(val k: String, val d: String) {
 
 /** Everything that is not part of [AppConfig]. Each property is read from / written to SharedPreferences directly. */
 object Cfg {
+    // ---- first run
+    /** true once the first-run setup has been decided (done or skipped). Never reset: deleting Kyanite later must not bring it back. */
+    var firstRunDone by BoolP("first_run_done", false)
+    /** set by the first-run setup, consumed (and always cleared) by SessionPlanner.prepare. */
+    var firstInstallPending by BoolP("first_install_pending", false)
+
     // ---- systems / run
     var activeSystem by StrP("active_system", "")
     var wakeLock by BoolP("wake_lock", false)

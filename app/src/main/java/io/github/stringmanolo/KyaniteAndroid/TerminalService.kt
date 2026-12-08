@@ -53,6 +53,9 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
 
     private val binder = LocalBinder()
     private val main = Handler(Looper.getMainLooper())
+    private val pasteExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "kyanite-paste").apply { isDaemon = true }
+    }
 
     var session: TerminalSession? = null
         private set
@@ -114,6 +117,7 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
     }
 
     override fun onDestroy() {
+        pasteExecutor.shutdownNow()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         NetBlockService.onLost = null
         floating?.hide()
@@ -467,12 +471,25 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
         if (Cfg.blockClipboard) return
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", text))
     }
+    /**
+     * Big pastes (thousands of lines) used to freeze the whole app. emulator.paste() ends in TerminalSession.write(), which
+     * puts the bytes in a 4 KiB queue and BLOCKS while it is full. On the main thread that is a deadlock: the shell echoes
+     * what it reads, the echo can only be drained by the main thread (it feeds the emulator), the main thread is stuck
+     * waiting for room in the input queue, the shell stops reading because its output is full, and nothing moves again
+     * (only "force stop" gets out). Writing from a worker thread leaves the main thread free to drain the echo, so the
+     * paste simply takes as long as the shell needs. One thread, so consecutive pastes keep their order.
+     */
     override fun onPasteTextFromClipboard(session: TerminalSession?) {
         if (Cfg.blockClipboard) return
         val clip = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
         if (clip != null && clip.itemCount > 0) {
             val t = clip.getItemAt(0).coerceToText(this).toString()
-            if (t.isNotEmpty()) (session ?: this.session)?.emulator?.paste(t)
+            val emu = (session ?: this.session)?.emulator
+            if (t.isNotEmpty() && emu != null) {
+                pasteExecutor.execute {
+                    try { emu.paste(t) } catch (e: Exception) { Log.w("TerminalService", "paste failed: $e") }
+                }
+            }
         }
     }
     override fun onBell(session: TerminalSession) {}

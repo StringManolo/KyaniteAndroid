@@ -29,6 +29,7 @@ object Paths {
 
     fun legacyRoot(ctx: Context, name: String) = File(ctx.filesDir, "rootfs/$name")
     fun ephemeralBase(ctx: Context) = File(ctx.filesDir, "eph")
+    /** Where the VM engine (QEMU + its libs, kernel, initramfs) is unpacked on first use; see [QemuLauncher.ensureEngine]. */
     fun vmDir(ctx: Context) = File(ctx.filesDir, "vm")
     fun tmpDir(ctx: Context) = File(ctx.filesDir, "tmp")
     fun fakeProcDir(ctx: Context) = File(ctx.filesDir, "fakeproc")

@@ -101,7 +101,8 @@ Push to GitHub. `.github/actions/prepare-assets`:
 
 1. downloads proot (and QEMU) from the Termux apt repo (sha256-verified);
 2. builds the VM kernel/initramfs (`bash/build_vm_assets.py`) from Alpine's `linux-virt` and `busybox-static`
-   (`VM_KERNEL=debian` switches to Debian's kernel, `ALPINE_BRANCH` pins an Alpine branch);
+   (`VM_KERNEL=debian` switches to Debian's kernel, `ALPINE_BRANCH` pins an Alpine branch) and packs them with QEMU
+   into one `assets/vm/engine.tar.xz` (`bash/pack_vm_engine.sh`) that the app unpacks on first VM use;
 3. fetches the Kyanite rootfs (`bash/fetch-rootfs.sh`): downloads the release, checks its SHA-256, verifies the
    Ed25519 signature against the key pinned in `bash/kyanite-release.pub`, and re-compresses it with `xz -6` so the
    app can unpack it with a small heap. Use the `kyanite-tag` input of the action (or `KYANITE_TAG`) to pin a release

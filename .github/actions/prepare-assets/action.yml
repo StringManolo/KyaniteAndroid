@@ -1,5 +1,5 @@
 name: Prepare proot / QEMU / rootfs assets
-description: Downloads proot, (optionally) QEMU + VM boot assets (Alpine linux-virt kernel) and the signed Kyanite rootfs release for one CPU architecture, and places them where Gradle packages them.
+description: Downloads proot, (optionally) QEMU + VM boot assets (Alpine linux-virt kernel, packed as assets/vm/engine.tar.xz) and the signed Kyanite rootfs release for one CPU architecture, and places them where Gradle packages them.
 inputs:
   arch:
     description: "Target architecture: aarch64 (arm64-v8a) or armv7 (armeabi-v7a, 32-bit ARM)"
@@ -33,13 +33,15 @@ runs:
           --bin usr/bin/proot=libproot.so \
           --bin usr/libexec/proot/loader=libproot-loader.so \
           --bin 'usr/libexec/proot/loader32=libproot-loader32.so?'
-    - name: QEMU + VM boot assets
+    - name: QEMU + VM boot assets (packed in one xz, unpacked by the app on first VM use)
       if: inputs.with-vm == 'true' && inputs.arch == 'aarch64'
       shell: bash
       run: |
-        python3 bash/termux_fetch.py --pkg qemu-system-aarch64-headless \
-          --bin usr/bin/qemu-system-aarch64=libqemu.so
+        # QEMU is deliberately NOT a jniLib: those are extracted at install time for every user
+        python3 bash/termux_fetch.py --clean --out build-vm/engine --pkg qemu-system-aarch64-headless \
+          --bin usr/bin/qemu-system-aarch64=qemu-system-aarch64
         python3 bash/build_vm_assets.py
+        bash bash/pack_vm_engine.sh
     - name: Kyanite rootfs (livecd image)
       shell: bash
       env:

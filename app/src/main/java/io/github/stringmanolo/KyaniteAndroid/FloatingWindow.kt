@@ -93,12 +93,15 @@ class FloatingWindow(private val ctx: Context, private val host: Host) {
         private set
     private var windowFocusable = false
     private var wantKeyboard = false
+    private var moreBarShown = false
 
     private var bg = Color.BLACK
     private var fg = Color.WHITE
     private val accent = Color.parseColor("#E3B341")
 
-    private val terminalView = TerminalView(themed, null)
+    private val terminalView = OverlayTerminalView(themed)
+    private val termHolder = FrameLayout(themed)
+    private val selectionBar = LinearLayout(themed)
     private val extraKeys = ExtraKeysView(themed)
     private val titleBar = LinearLayout(themed)
     private val titleText = TextView(themed)
@@ -139,11 +142,21 @@ class FloatingWindow(private val ctx: Context, private val host: Host) {
         // take window focus on the very first touch so it is already focused when the tap completes
         terminalView.setOnTouchListener { _, ev ->
             if (ev.actionMasked == MotionEvent.ACTION_DOWN && !windowFocusable) setWindowFocusable(true)
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN && moreBarShown) hideBar()
             false
         }
         terminalView.setTerminalViewClient(
             TermViewClient({ extraKeys }, { focusAndShowKeyboard() }, { d -> host.hostFont(d) })
         )
+
+        // Copy / Paste / More: the overlay has no Activity window, so the library's ActionMode cannot show (see OverlayTerminalView)
+        selectionBar.orientation = LinearLayout.HORIZONTAL
+        selectionBar.visibility = View.GONE
+        terminalView.bar = object : SelectionBarHost {
+            override fun showBar(items: List<Pair<String, () -> Unit>>, selection: Boolean) = this@FloatingWindow.showBar(items, selection)
+            override fun hideBar() = this@FloatingWindow.hideBar()
+        }
+        terminalView.moreItems = { listOf(L.t("Copy full terminal") to { TerminalActions.copyFullTerminal(ctx, session) }) }
 
         // ---- title bar (drag handle + buttons)
         titleText.text = "Kyanite"
@@ -214,7 +227,10 @@ class FloatingWindow(private val ctx: Context, private val host: Host) {
         inner.orientation = LinearLayout.VERTICAL
         inner.addView(titleBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
         inner.addView(opacityRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)))
-        inner.addView(terminalView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        termHolder.addView(terminalView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        termHolder.addView(selectionBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(6) })
+        inner.addView(termHolder, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         inner.addView(extraKeys, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         inner.addView(bottomBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
         panel.addView(inner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -434,6 +450,35 @@ class FloatingWindow(private val ctx: Context, private val host: Host) {
         // the IME service needs a moment to see the new window focus: try now and again shortly after
         terminalView.post { attempt() }
         terminalView.postDelayed({ attempt() }, 250)
+    }
+
+    // ------------------------------------------------------------------ selection / "More" bar
+
+    private fun showBar(items: List<Pair<String, () -> Unit>>, selection: Boolean) {
+        moreBarShown = !selection
+        selectionBar.removeAllViews()
+        selectionBar.background = GradientDrawable().apply {
+            setColor(blend(bg, fg, 0.18f))
+            setStroke(dp(1), blend(bg, fg, 0.45f))
+            cornerRadius = dp(8).toFloat()
+        }
+        for ((label, run) in items) {
+            val b = TextView(themed)
+            b.text = label
+            b.textSize = 14f
+            b.setTextColor(fg)
+            b.gravity = Gravity.CENTER
+            b.setPadding(dp(14), dp(8), dp(14), dp(8))
+            b.setOnClickListener { run() }
+            selectionBar.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        selectionBar.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun hideBar() {
+        moreBarShown = false
+        selectionBar.visibility = View.GONE
+        selectionBar.removeAllViews()
     }
 
     // ------------------------------------------------------------------ small helpers

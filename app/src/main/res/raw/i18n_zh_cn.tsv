@@ -349,3 +349,19 @@ Custom	自定义
 Vim: delek (light)	Vim: delek（浅色）
 Vim: morning (light)	Vim: morning（浅色）
 Vim: peachpuff (light)	Vim: peachpuff（浅色）
+Unpacking the VM engine (first VM start only)…	正在解压虚拟机引擎（仅在首次使用虚拟机时）…
+Installing Kyanite (first run only)…	正在安装 Kyanite（仅首次运行）…
+✓ Installing updates is allowed.	✓ 已允许安装更新。
+✗ Not allowed yet: updates will download but cannot be installed until you allow it.	✗ 尚未允许：更新会下载，但在你允许之前无法安装。
+Allow installing updates	允许安装更新
+Android needs your permission before Kyanite can install updates. Without it the update is downloaded but the installation never starts. On the next screen enable "Allow from this source" and press back.	Android 需要你的授权，Kyanite 才能安装更新。否则更新会下载完成，但安装永远不会开始。在下一个界面中启用“允许来自此来源的应用”，然后返回。
+Open Android settings	打开 Android 设置
+Install the downloaded update (%s)	安装已下载的更新（%s）
+Tap to allow installing updates and finish	点按以允许安装更新并完成
+Copy full terminal	复制整个终端
+Clipboard access is blocked (Settings > Security).	剪贴板访问已被阻止（设置 > 安全）。
+Nothing to copy.	没有可复制的内容。
+Terminal copied (%d lines).	已复制终端内容（%d 行）。
+Copy	复制
+Paste	粘贴
+More…	更多…

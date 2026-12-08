@@ -41,6 +41,20 @@ object SessionPlanner {
         val installer = RootfsInstaller(ctx)
         val quiet: Progress = { _, _ -> }
 
+        // First run only (flag set once by MainActivity). It is cleared whatever happens, so a failure or a later deletion of
+        // the system never makes the app install anything again by itself; the user creates one in Settings > Systems.
+        if (Cfg.firstInstallPending) {
+            try {
+                if (SystemStore.systems().none { it.installed }) {
+                    progress(0, "Installing Kyanite (first run only)…")
+                    val s = SystemStore.createFromAsset("Kyanite", "system", progress = progress)
+                    Cfg.activeSystem = s.id
+                }
+            } finally {
+                Cfg.firstInstallPending = false
+            }
+        }
+
         fun activeSystem(): String {
             val id = Cfg.activeSystem
             if (id.isEmpty() || SystemStore.info(id)?.installed != true) {
@@ -118,8 +132,8 @@ object SessionPlanner {
                 } else {
                     writer = assetTar(ctx)
                 }
-                progress(50, "Starting VM…")
-                QemuLauncher.prepareFiles(ctx)
+                QemuLauncher.ensureEngine(ctx, progress)   // unpacks QEMU + kernel the first time only
+                progress(100, "Starting VM…")
                 val feeder = VmFeeder(writer)
                 feeder.start()
                 Plan({ c -> QemuLauncher.createSession(ctx, cfg, feeder.port, c) }, { feeder.close() })

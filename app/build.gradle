@@ -50,9 +50,15 @@ android {
     }
   }
 
-  // proot / qemu are executed straight from nativeLibraryDir, so the .so files must be extracted on install.
+  // proot is executed straight from nativeLibraryDir, so its .so files must be extracted on install.
+  // (QEMU is not a jniLib: it ships inside assets/vm/engine.tar.xz and is unpacked on first VM use.)
   packaging {
     jniLibs { useLegacyPackaging = true }
+  }
+
+  // The rootfs and the VM engine are already xz streams: store them as they are instead of letting aapt try deflate on them.
+  androidResources {
+    noCompress 'xz'
   }
 
   // targetSdk 28 is intentional (see above)

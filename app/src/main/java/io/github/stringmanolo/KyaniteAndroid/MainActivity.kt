@@ -13,6 +13,9 @@ import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
 import android.text.InputType
+import android.view.ContextMenu
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -61,6 +64,8 @@ class MainActivity : Activity(), TerminalService.Listener {
         btnSettings.setOnClickListener { openSettings() }
 
         terminalView.setTerminalViewClient(TermViewClient({ extraKeys }, { showKeyboard() }, { d -> service?.changeFont(d) }))
+        // The "More" entry of the selection toolbar (Copy / Paste / More) opens this context menu
+        registerForContextMenu(terminalView)
         extraKeys.sessionProvider = { service?.session }
         applyAppearance(AppConfig.load(this)) // must run before a session is attached
 
@@ -101,6 +106,20 @@ class MainActivity : Activity(), TerminalService.Listener {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
+    // ------------------------------------------------------------------ "More" menu of the text selection
+
+    override fun onCreateContextMenu(menu: ContextMenu, v: View, info: ContextMenu.ContextMenuInfo?) {
+        if (v === terminalView) menu.add(Menu.NONE, MENU_COPY_ALL, Menu.NONE, L.t("Copy full terminal"))
+    }
+
+    override fun onContextItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == MENU_COPY_ALL) {
+            TerminalActions.copyFullTerminal(this, service?.session)
+            return true
+        }
+        return super.onContextItemSelected(item)
+    }
+
     // ------------------------------------------------------------------ PIN
 
     private fun requestPin() {
@@ -134,6 +153,17 @@ class MainActivity : Activity(), TerminalService.Listener {
             val cfg = AppConfig.load(this@MainActivity)
             val cur = s.session
             when {
+                !cfg.configured && !Cfg.firstRunDone && SystemStore.list().isEmpty() -> {
+                    // FIRST RUN ONLY: install the bundled Kyanite as a persistent system and start it, so a new user never has
+                    // to find the Systems tab. The flag is set before anything starts: if the user later deletes Kyanite and
+                    // opens the app with no system, nothing is installed again (the normal "no system selected" panel shows).
+                    Cfg.firstRunDone = true
+                    Cfg.firstInstallPending = true
+                    val first = cfg.copy(configured = true)
+                    first.save(this@MainActivity)
+                    showPanel(0, "Installing Kyanite (first run only)…")
+                    s.launch(first)
+                }
                 !cfg.configured -> {
                     // nothing is installed or started before the user chooses
                     showPanel(0, "Welcome. Choose how to start: System, LiveCD or VM.", "Choose environment") { openSettings() }
@@ -268,5 +298,8 @@ class MainActivity : Activity(), TerminalService.Listener {
     override fun onExitRequested() { finish() }
     override fun onAppearanceChanged(cfg: AppConfig) = applyAppearance(cfg)
 
-    companion object { private const val REQ_PIN = 11 }
+    companion object {
+        private const val REQ_PIN = 11
+        private const val MENU_COPY_ALL = 21
+    }
 }

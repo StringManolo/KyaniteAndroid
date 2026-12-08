@@ -76,7 +76,7 @@ class SettingsActivity : Activity() {
             }
             tabBar.addView(t)
         }
-        show("env")
+        show(intent?.getStringExtra(EXTRA_TAB)?.takeIf { t -> TABS.any { it.first == t } } ?: "env")
     }
 
     override fun onResume() {
@@ -694,8 +694,17 @@ class SettingsActivity : Activity() {
         ui.note(p, L.f("Current version: %s. Source: github.com/%s releases.", Updater.currentVersion(this), Updater.REPO))
         val modes = listOf("none", "manual", "auto")
         ui.radios(p, listOf("No updates (never contacts GitHub)", "Manual (opens the releases page in your browser, nothing else)", "Automatic (check, download and offer to install)"),
-            modes.indexOf(Cfg.updateMode).coerceAtLeast(0)) { Cfg.updateMode = modes[it]; show("upd") }
+            modes.indexOf(Cfg.updateMode).coerceAtLeast(0)) {
+            Cfg.updateMode = modes[it]
+            show("upd")
+            // Ask for "install unknown apps" NOW. Android would otherwise ask only when the installer opens, after the
+            // download, and the install would not continue by itself.
+            if (Cfg.updateMode == "auto" && !Updater.canInstall(this)) askInstallPermission()
+        }
         if (Cfg.updateMode == "auto") {
+            val allowed = Updater.canInstall(this)
+            ui.note(p, if (allowed) "✓ Installing updates is allowed." else "✗ Not allowed yet: updates will download but cannot be installed until you allow it.", 8)
+            if (!allowed) ui.button(p, "Allow installing updates", 4) { askInstallPermission() }
             ui.label(p, "Check every")
             val hrs = listOf(1, 2, 4, 8, 12, 24, 48, 168)
             ui.spinner(p, hrs.map { if (it < 24) L.f("%d hours", it) else L.f("%d day(s)", it / 24) }, hrs.indexOf(Cfg.updateHours).let { if (it < 0) 3 else it }) { Cfg.updateHours = hrs[it] }
@@ -707,9 +716,26 @@ class SettingsActivity : Activity() {
                 else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updater.releasesPage())))
             }
         }
+        Updater.pendingApk(this)?.let { (apk, ver) ->
+            ui.button(p, L.f("Install the downloaded update (%s)", ver), 10) { installDownloaded(apk) }
+        }
         if (Cfg.lastUpdateInfo.isNotEmpty()) ui.note(p, L.f("Last check: %s", L.t(Cfg.lastUpdateInfo)), 10)
         ui.note(p, "Android always asks you to confirm an install and only accepts an APK signed with the same key as the installed app. Debug builds (package …debug) are not updated by release APKs.")
         return p
+    }
+
+    /** Explains, then opens the Android screen that grants "install unknown apps" to Kyanite. */
+    private fun askInstallPermission() {
+        ui.confirm(
+            "Allow installing updates",
+            "Android needs your permission before Kyanite can install updates. Without it the update is downloaded but the installation never starts. On the next screen enable \"Allow from this source\" and press back.",
+            "Open Android settings"
+        ) { picker(Updater.permissionIntent(this), REQ_UNKNOWN) }
+    }
+
+    private fun installDownloaded(apk: java.io.File) {
+        if (!Updater.canInstall(this)) { askInstallPermission(); return }
+        picker(Updater.installIntent(this, apk), REQ_INSTALL)
     }
 
     private fun checkNow() {
@@ -726,11 +752,7 @@ class SettingsActivity : Activity() {
         }) { e ->
             if (e == null) {
                 val f = apk
-                if (f != null) {
-                    if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                        picker(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")), REQ_UNKNOWN)
-                    } else picker(Updater.installIntent(this, f), REQ_INSTALL)
-                } else ui.toast(Cfg.lastUpdateInfo)
+                if (f != null) installDownloaded(f) else ui.toast(Cfg.lastUpdateInfo)
             }
             show("upd")
         }
@@ -791,7 +813,12 @@ class SettingsActivity : Activity() {
                 }
                 pendingExport = null
             }
-            REQ_UNKNOWN, REQ_INSTALL -> show("upd")
+            REQ_UNKNOWN -> {
+                show("upd")
+                val pending = Updater.pendingApk(this)
+                if (pending != null && Updater.canInstall(this)) picker(Updater.installIntent(this, pending.first), REQ_INSTALL)
+            }
+            REQ_INSTALL -> show("upd")
         }
     }
 
@@ -805,6 +832,7 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_TAB = "tab"
         private val TABS = listOf("env" to "Environment", "systems" to "Systems", "look" to "Appearance",
             "sec" to "Security", "net" to "Network", "upd" to "Updates")
         private const val REQ_PIN = 1

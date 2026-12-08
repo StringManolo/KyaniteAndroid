@@ -6,7 +6,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
@@ -82,6 +84,24 @@ object Updater {
         return out
     }
 
+    /** Android 8+ needs the per-app "install unknown apps" switch; before that it is a global setting we cannot ask for. */
+    fun canInstall(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()
+
+    /** The Android screen where the user grants "install unknown apps" to this app. */
+    fun permissionIntent(ctx: Context): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
+
+    /** An update already downloaded (cache/updates/update.apk) that is newer than the running app, with its version. */
+    fun pendingApk(ctx: Context): Pair<File, String>? {
+        val f = File(File(ctx.cacheDir, "updates"), "update.apk")
+        if (!f.isFile) return null
+        val info = try { ctx.packageManager.getPackageArchiveInfo(f.path, 0) } catch (e: Exception) { null } ?: return null
+        if (info.packageName != ctx.packageName) return null
+        val v = info.versionName ?: return null
+        return if (isNewer(v, currentVersion(ctx))) f to v else null
+    }
+
     fun installIntent(ctx: Context, apk: File): Intent {
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apk)
         return Intent(Intent.ACTION_VIEW)
@@ -116,11 +136,19 @@ object Updater {
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel("updates", L.t("Updates"), NotificationManager.IMPORTANCE_DEFAULT))
         }
-        val pi = PendingIntent.getActivity(ctx, 7, installIntent(ctx, apk), PendingIntent.FLAG_UPDATE_CURRENT)
+        // Without the "install unknown apps" permission the installer would ask for it only AFTER the download and the
+        // user would have to start over. So the notification opens Settings > Updates instead, where the permission is
+        // requested and, once granted, the already downloaded APK is installed (no second download).
+        val canInstall = canInstall(ctx)
+        val target =
+            if (canInstall) installIntent(ctx, apk)
+            else Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, "upd")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(ctx, 7, target, PendingIntent.FLAG_UPDATE_CURRENT)
         val b: Notification.Builder =
             if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, "updates") else Notification.Builder(ctx)
         b.setContentTitle(L.f("Kyanite update %s downloaded", tag))
-            .setContentText(L.t("Tap to install"))
+            .setContentText(L.t(if (canInstall) "Tap to install" else "Tap to allow installing updates and finish"))
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentIntent(pi)
             .setAutoCancel(true)

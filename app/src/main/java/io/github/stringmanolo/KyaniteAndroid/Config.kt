@@ -13,8 +13,10 @@ enum class WindowMode { FULLSCREEN, FLOATING }
 data class AppConfig(
     /** false until the user has explicitly chosen an environment (nothing is installed or started before that). */
     val configured: Boolean = false,
-    val target: Target = Target.LIVECD,
-    val mode: Mode = Mode.EPHEMERAL,
+    // Defaults for a new user: the installed Kyanite ("system"), persistent. The first run installs it automatically
+    // (see MainActivity), so changes are kept unless the user deliberately chooses LiveCD / Ephemeral / VM.
+    val target: Target = Target.SYSTEM,
+    val mode: Mode = Mode.NORMAL,
     val vmRamMb: Int = 1024,
     val vmCpus: Int = 2,
     val secureWipe: Boolean = true,

@@ -365,3 +365,60 @@ Terminal copied (%d lines).	Terminal copiado (%d líneas).
 Copy	Copiar
 Paste	Pegar
 More…	Más…
+ALLOW	PERMITIR
+DENY	DENEGAR
+any program	cualquier programa
+any address	cualquier dirección
+any port	cualquier puerto
+Firewall questions	Preguntas del cortafuegos
+Allow this connection?	¿Permitir esta conexión?
+A program wants to connect.	Un programa quiere conectarse.
+Allow once	Permitir una vez
+Deny once	Denegar una vez
+Always allow	Permitir siempre
+Always deny	Denegar siempre
+Environment: %s	Entorno: %s
+Program	Programa
+Destination	Destino
+Remember: this program → this address and port	Recordar: este programa → esta dirección y puerto
+Remember: this program → this address, any port	Recordar: este programa → esta dirección, cualquier puerto
+Remember: this program → anywhere	Recordar: este programa → cualquier destino
+Firewall	Cortafuegos
+Ask before every network connection	Preguntar antes de cada conexión de red
+When on, programs running in your System or LiveCD (not in the VM) ask for permission before connecting to an IP address, like a desktop firewall. It applies from the next session start. While a question is open, every program is paused.	Si está activado, los programas que corren en tu Sistema o LiveCD (no en la VM) piden permiso antes de conectarse a una dirección IP, como un cortafuegos de escritorio. Se aplica desde el próximo inicio de sesión. Mientras hay una pregunta abierta, todos los programas están en pausa.
+✗ To show the question over other apps, allow "Display over other apps". Without it you only get a notification with Allow / Deny buttons.	✗ Para mostrar la pregunta sobre otras apps, permite "Mostrar sobre otras apps". Sin ello solo recibes una notificación con botones Permitir / Denegar.
+Allow display over other apps	Permitir mostrar sobre otras apps
+When no rule matches	Cuando ninguna regla coincide
+Ask me	Preguntarme
+Allow	Permitir
+Deny	Denegar
+Allow local connections (127.0.0.1, ::1) without asking	Permitir conexiones locales (127.0.0.1, ::1) sin preguntar
+Connection log	Registro de conexiones
+Save a log of the connections	Guardar un registro de las conexiones
+Encrypt the logs	Cifrar los registros
+A log can contain passwords, tokens and every address you visit. Encrypted logs use a random key that Kyanite creates and keeps for you (protected by the Android Keystore): copies of the files are unreadable without this app. To read them with another program or to export them, untick this box: they are decrypted right away. Tick it again to encrypt them again.	Un registro puede contener contraseñas, tokens y todas las direcciones que visitas. Los registros cifrados usan una clave aleatoria que Kyanite crea y guarda por ti (protegida por el Android Keystore): las copias de los ficheros son ilegibles sin esta app. Para leerlos con otro programa o exportarlos, desmarca esta casilla: se descifran al instante. Márcala de nuevo para volver a cifrarlos.
+Folder: %s	Carpeta: %s
+Change the log folder	Cambiar la carpeta de registros
+Last log error: %s	Último error del registro: %s
+Logs and rules per environment	Registros y reglas por entorno
+View logs and rules…	Ver registros y reglas…
+Converting the logs…	Convirtiendo los registros…
+Decrypt the logs	Descifrar los registros
+The existing logs will be rewritten as plain text and new ones will be saved in plain text: any app that can read the folder will be able to read them.	Los registros existentes se reescribirán como texto plano y los nuevos se guardarán en texto plano: cualquier app que pueda leer la carpeta podrá leerlos.
+Decrypt	Descifrar
+Log folder	Carpeta de registros
+App storage (private, default)	Almacenamiento de la app (privado, por defecto)
+Downloads/Kyanite-firewall	Descargas/Kyanite-firewall
+Custom folder…	Carpeta personalizada…
+Cannot write to that folder	No se puede escribir en esa carpeta
+Choose an environment	Elige un entorno
+LiveCD	LiveCD
+View the log	Ver el registro
+Clear the log	Borrar el registro
+Rules (%d)	Reglas (%d)
+Delete the connection log of this environment?	¿Borrar el registro de conexiones de este entorno?
+Done	Hecho
+The log is empty.	El registro está vacío.
+No saved rules.	No hay reglas guardadas.
+Tap a rule to delete it	Toca una regla para borrarla
+Delete the rule	Borrar la regla

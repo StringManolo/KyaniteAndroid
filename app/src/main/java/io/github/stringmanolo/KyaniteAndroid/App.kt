@@ -42,6 +42,14 @@ private class StrP(val k: String, val d: String) {
 
 /** Everything that is not part of [AppConfig]. Each property is read from / written to SharedPreferences directly. */
 object Cfg {
+    // ---- firewall (proot's --firewall extension; see FirewallEngine.kt)
+    var fwEnabled by BoolP("fw_enabled", false)
+    var fwDefault by StrP("fw_default", "ask")              // what to do when no rule matches: ask | allow | deny
+    var fwLoopback by BoolP("fw_loopback", true)            // 127.0.0.1 / ::1 pass without asking
+    var fwLog by BoolP("fw_log", false)
+    var fwLogEncrypt by BoolP("fw_log_encrypt", true)       // on by default: logs can hold passwords and tokens
+    var fwLogDir by StrP("fw_log_dir", "")                  // "" = app private storage
+
     // ---- first run
     /** true once the first-run setup has been decided (done or skipped). Never reset: deleting Kyanite later must not bring it back. */
     var firstRunDone by BoolP("first_run_done", false)

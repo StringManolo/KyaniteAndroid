@@ -365,3 +365,60 @@ Terminal copied (%d lines).	已复制终端内容（%d 行）。
 Copy	复制
 Paste	粘贴
 More…	更多…
+ALLOW	允许
+DENY	拒绝
+any program	任何程序
+any address	任何地址
+any port	任何端口
+Firewall questions	防火墙提问
+Allow this connection?	允许此连接？
+A program wants to connect.	有程序想要连接网络。
+Allow once	仅允许一次
+Deny once	仅拒绝一次
+Always allow	始终允许
+Always deny	始终拒绝
+Environment: %s	环境：%s
+Program	程序
+Destination	目标
+Remember: this program → this address and port	记住：此程序 → 此地址和端口
+Remember: this program → this address, any port	记住：此程序 → 此地址，任意端口
+Remember: this program → anywhere	记住：此程序 → 任意目标
+Firewall	防火墙
+Ask before every network connection	每次网络连接前询问
+When on, programs running in your System or LiveCD (not in the VM) ask for permission before connecting to an IP address, like a desktop firewall. It applies from the next session start. While a question is open, every program is paused.	开启后，在你的系统或 LiveCD（不含虚拟机）中运行的程序在连接任何 IP 地址前都会请求许可，就像桌面防火墙。下次启动会话时生效。提问未回答期间，所有程序都会暂停。
+✗ To show the question over other apps, allow "Display over other apps". Without it you only get a notification with Allow / Deny buttons.	✗ 要在其他应用上方显示提问，请允许“显示在其他应用上层”。否则你只会收到带有“允许 / 拒绝”按钮的通知。
+Allow display over other apps	允许显示在其他应用上层
+When no rule matches	没有规则匹配时
+Ask me	询问我
+Allow	允许
+Deny	拒绝
+Allow local connections (127.0.0.1, ::1) without asking	不询问直接允许本地连接（127.0.0.1、::1）
+Connection log	连接日志
+Save a log of the connections	保存连接日志
+Encrypt the logs	加密日志
+A log can contain passwords, tokens and every address you visit. Encrypted logs use a random key that Kyanite creates and keeps for you (protected by the Android Keystore): copies of the files are unreadable without this app. To read them with another program or to export them, untick this box: they are decrypted right away. Tick it again to encrypt them again.	日志可能包含密码、令牌和你访问的所有地址。加密日志使用 Kyanite 为你创建并保管的随机密钥（由 Android Keystore 保护）：没有此应用，文件副本无法读取。若要用其他程序读取或导出，请取消勾选此框：日志会立即解密。再次勾选即可重新加密。
+Folder: %s	文件夹：%s
+Change the log folder	更改日志文件夹
+Last log error: %s	最近的日志错误：%s
+Logs and rules per environment	按环境查看日志和规则
+View logs and rules…	查看日志和规则…
+Converting the logs…	正在转换日志…
+Decrypt the logs	解密日志
+The existing logs will be rewritten as plain text and new ones will be saved in plain text: any app that can read the folder will be able to read them.	现有日志将被改写为明文，新日志也将以明文保存：任何能读取该文件夹的应用都可以读取它们。
+Decrypt	解密
+Log folder	日志文件夹
+App storage (private, default)	应用存储（私有，默认）
+Downloads/Kyanite-firewall	下载/Kyanite-firewall
+Custom folder…	自定义文件夹…
+Cannot write to that folder	无法写入该文件夹
+Choose an environment	选择环境
+LiveCD	LiveCD
+View the log	查看日志
+Clear the log	清除日志
+Rules (%d)	规则（%d）
+Delete the connection log of this environment?	删除此环境的连接日志？
+Done	完成
+The log is empty.	日志为空。
+No saved rules.	没有已保存的规则。
+Tap a rule to delete it	点按规则即可删除
+Delete the rule	删除规则

@@ -180,6 +180,7 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
         preparing = false
         lastProgress = null
         lastError = t.message ?: t.javaClass.simpleName
+        Firewall.stop()
         Cfg.autoLaunchBlocked = true
         Cfg.lastEnded = L.f("Could not start: %s", lastError?.let { L.t(it) })
         cleanup = plan?.cleanup
@@ -197,6 +198,7 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
     }
 
     private fun markSessionOver() {
+        Firewall.stop()   // closes the socket and answers any open question with "deny"
         Cfg.sessionRunning = false
         releaseWake()
         if (Cfg.clearClipboardOnExit) clearClipboard()

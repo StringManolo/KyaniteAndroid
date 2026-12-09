@@ -88,6 +88,7 @@ class SettingsActivity : Activity() {
             startActivityForResult(Intent(this, PinActivity::class.java), REQ_PIN)
         } else {
             AppLock.touch()
+            if (currentTab == "fw") show("fw")   // the overlay permission is granted on another screen
         }
     }
 
@@ -123,6 +124,7 @@ class SettingsActivity : Activity() {
             "look" -> lookTab()
             "sec" -> securityTab()
             "net" -> networkTab()
+            "fw" -> firewallTab()
             "upd" -> updatesTab()
             else -> envTab()
         }
@@ -688,6 +690,137 @@ class SettingsActivity : Activity() {
     }
 
     // ---- Updates
+    // ------------------------------------------------------------------ Firewall
+
+    private var pendingLogDir: String? = null
+
+    private fun firewallTab(): View {
+        val p = ui.page()
+        ui.header(p, "Firewall", 0)
+        ui.check(p, "Ask before every network connection", Cfg.fwEnabled) { Cfg.fwEnabled = it; show("fw") }
+        ui.note(p, "When on, programs running in your System or LiveCD (not in the VM) ask for permission before connecting to an IP address, like a desktop firewall. It applies from the next session start. While a question is open, every program is paused.")
+        if (Cfg.fwEnabled && Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            ui.note(p, "✗ To show the question over other apps, allow \"Display over other apps\". Without it you only get a notification with Allow / Deny buttons.", 8)
+            ui.button(p, "Allow display over other apps", 4) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+
+        ui.header(p, "When no rule matches")
+        val policies = listOf("ask", "allow", "deny")
+        ui.radios(p, listOf("Ask me", "Allow", "Deny"), policies.indexOf(Cfg.fwDefault).coerceAtLeast(0)) { Cfg.fwDefault = policies[it] }
+        ui.check(p, "Allow local connections (127.0.0.1, ::1) without asking", Cfg.fwLoopback) { Cfg.fwLoopback = it }
+
+        ui.header(p, "Connection log")
+        ui.check(p, "Save a log of the connections", Cfg.fwLog) { Cfg.fwLog = it; show("fw") }
+        ui.check(p, "Encrypt the logs", Cfg.fwLogEncrypt) { on -> setLogEncryption(on) }
+        ui.note(p, "A log can contain passwords, tokens and every address you visit. Encrypted logs use a random key that Kyanite creates and keeps for you (protected by the Android Keystore): copies of the files are unreadable without this app. To read them with another program or to export them, untick this box: they are decrypted right away. Tick it again to encrypt them again.")
+        ui.note(p, L.f("Folder: %s", FwLog.baseDir().path), 8)
+        ui.button(p, "Change the log folder", 4) { pickLogDir() }
+        FwLog.lastError?.let { ui.note(p, L.f("Last log error: %s", it), 4) }
+
+        ui.header(p, "Logs and rules per environment")
+        ui.button(p, "View logs and rules…", 4) { fwPickScope() }
+        return p
+    }
+
+    private fun setLogEncryption(on: Boolean) {
+        val run = {
+            ui.job("Converting the logs…", { _ -> FwLog.convertAll(on) }) { err ->
+                if (err == null) Cfg.fwLogEncrypt = on
+                else ui.toast(L.f("Failed: %s", err.message ?: err.javaClass.simpleName))
+                show("fw")
+            }
+        }
+        if (on) run()
+        else {
+            show("fw")   // puts the box back until the user confirms
+            ui.confirm("Decrypt the logs",
+                "The existing logs will be rewritten as plain text and new ones will be saved in plain text: any app that can read the folder will be able to read them.",
+                "Decrypt") { run() }
+        }
+    }
+
+    private fun pickLogDir() {
+        val downloads = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).absolutePath + "/Kyanite-firewall"
+        ui.choose("Log folder", listOf("App storage (private, default)", "Downloads/Kyanite-firewall", "Custom folder…")) {
+            when (it) {
+                0 -> { Cfg.fwLogDir = ""; show("fw") }
+                1 -> setLogDir(downloads)
+                else -> ui.prompt("Log folder", "/storage/emulated/0/...", Cfg.fwLogDir.ifEmpty { downloads }) { v -> setLogDir(v.trim()) }
+            }
+        }
+    }
+
+    /** Folders outside the app need the storage permission (the same one as "shared storage" in Environment). */
+    private fun setLogDir(path: String) {
+        if (path.isEmpty()) return
+        val own = path.startsWith(filesDir.absolutePath) || (getExternalFilesDir(null)?.let { path.startsWith(it.absolutePath) } == true)
+        if (!own && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            pendingLogDir = path
+            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_FWLOG)
+            return
+        }
+        applyLogDir(path)
+    }
+
+    private fun applyLogDir(path: String) {
+        val ok = try {
+            val d = java.io.File(path)
+            d.mkdirs()
+            val t = java.io.File(d, ".kyanite-write-test")
+            t.writeText("x")
+            t.delete()
+            true
+        } catch (e: Exception) { false }
+        if (ok) { Cfg.fwLogDir = path; show("fw") } else ui.toast("Cannot write to that folder")
+    }
+
+    private fun fwPickScope() {
+        val sc = listOf(SystemStore.LIVECD_ID to "LiveCD") + SystemStore.systems().map { it.id to it.name }
+        ui.choose("Choose an environment", sc.map { it.second }) { i -> fwScopeMenu(sc[i].first, sc[i].second) }
+    }
+
+    private fun fwScopeMenu(scope: String, name: String) {
+        ui.choose(name, listOf("View the log", "Clear the log", L.f("Rules (%d)", FwRules.list(scope).size))) {
+            when (it) {
+                0 -> fwShowLog(scope, name)
+                1 -> ui.confirm("Clear the log", "Delete the connection log of this environment?", "Delete") { FwLog.clear(scope); ui.toast("Done") }
+                else -> fwRules(scope)
+            }
+        }
+    }
+
+    private fun fwShowLog(scope: String, name: String) {
+        Thread {
+            val body = try {
+                FwLog.view(scope, 300).joinToString("\n").ifEmpty { L.t("The log is empty.") }
+            } catch (e: Exception) {
+                L.f("Failed: %s", e.message ?: e.javaClass.simpleName)
+            }
+            runOnUiThread {
+                val pad = ui.dp(16)
+                val tv = TextView(this).apply {
+                    this.text = body
+                    typeface = android.graphics.Typeface.MONOSPACE
+                    textSize = 11f
+                    setPadding(pad, pad, pad, pad)
+                    setTextIsSelectable(true)
+                }
+                AlertDialog.Builder(this).setTitle(name).setView(ScrollView(this).apply { addView(tv) })
+                    .setPositiveButton(L.t("OK"), null).show()
+            }
+        }.start()
+    }
+
+    private fun fwRules(scope: String) {
+        val rules = FwRules.list(scope)
+        if (rules.isEmpty()) { ui.toast("No saved rules."); return }
+        ui.choose("Tap a rule to delete it", rules.map { it.describe() }) { i ->
+            ui.confirm("Delete the rule", rules[i].describe(), "Delete") { FwRules.remove(scope, rules[i]); ui.toast("Done") }
+        }
+    }
+
     private fun updatesTab(): View {
         val p = ui.page()
         ui.header(p, "Updates", 0)
@@ -824,6 +957,13 @@ class SettingsActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_FWLOG) {
+            val path = pendingLogDir
+            pendingLogDir = null
+            if (path != null && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) applyLogDir(path)
+            else ui.toast("Permission denied.")
+            return
+        }
         if (requestCode == REQ_STORAGE) {
             Cfg.storageAccess = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             if (!Cfg.storageAccess) ui.toast("Permission denied.")
@@ -834,7 +974,7 @@ class SettingsActivity : Activity() {
     companion object {
         const val EXTRA_TAB = "tab"
         private val TABS = listOf("env" to "Environment", "systems" to "Systems", "look" to "Appearance",
-            "sec" to "Security", "net" to "Network", "upd" to "Updates")
+            "sec" to "Security", "net" to "Network", "fw" to "Firewall", "upd" to "Updates")
         private const val REQ_PIN = 1
         private const val REQ_SETPIN = 2
         private const val REQ_DURESS = 3
@@ -844,5 +984,6 @@ class SettingsActivity : Activity() {
         private const val REQ_STORAGE = 7
         private const val REQ_UNKNOWN = 8
         private const val REQ_INSTALL = 9
+        private const val REQ_FWLOG = 10
     }
 }

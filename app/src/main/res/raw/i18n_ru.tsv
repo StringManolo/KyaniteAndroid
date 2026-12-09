@@ -365,3 +365,60 @@ Terminal copied (%d lines).	Терминал скопирован (строк: %
 Copy	Копировать
 Paste	Вставить
 More…	Ещё…
+ALLOW	РАЗРЕШИТЬ
+DENY	ЗАПРЕТИТЬ
+any program	любая программа
+any address	любой адрес
+any port	любой порт
+Firewall questions	Вопросы брандмауэра
+Allow this connection?	Разрешить это соединение?
+A program wants to connect.	Программа хочет подключиться.
+Allow once	Разрешить один раз
+Deny once	Запретить один раз
+Always allow	Всегда разрешать
+Always deny	Всегда запрещать
+Environment: %s	Среда: %s
+Program	Программа
+Destination	Назначение
+Remember: this program → this address and port	Запомнить: эта программа → этот адрес и порт
+Remember: this program → this address, any port	Запомнить: эта программа → этот адрес, любой порт
+Remember: this program → anywhere	Запомнить: эта программа → куда угодно
+Firewall	Брандмауэр
+Ask before every network connection	Спрашивать перед каждым сетевым соединением
+When on, programs running in your System or LiveCD (not in the VM) ask for permission before connecting to an IP address, like a desktop firewall. It applies from the next session start. While a question is open, every program is paused.	Если включено, программы в вашей Системе или LiveCD (не в ВМ) спрашивают разрешение перед подключением к IP-адресу, как настольный брандмауэр. Действует со следующего запуска сессии. Пока открыт вопрос, все программы приостановлены.
+✗ To show the question over other apps, allow "Display over other apps". Without it you only get a notification with Allow / Deny buttons.	✗ Чтобы показывать вопрос поверх других приложений, разрешите «Поверх других приложений». Без этого вы получите только уведомление с кнопками «Разрешить» / «Запретить».
+Allow display over other apps	Разрешить показ поверх других приложений
+When no rule matches	Если ни одно правило не подходит
+Ask me	Спрашивать
+Allow	Разрешить
+Deny	Запретить
+Allow local connections (127.0.0.1, ::1) without asking	Разрешать локальные соединения (127.0.0.1, ::1) без вопросов
+Connection log	Журнал соединений
+Save a log of the connections	Сохранять журнал соединений
+Encrypt the logs	Шифровать журналы
+A log can contain passwords, tokens and every address you visit. Encrypted logs use a random key that Kyanite creates and keeps for you (protected by the Android Keystore): copies of the files are unreadable without this app. To read them with another program or to export them, untick this box: they are decrypted right away. Tick it again to encrypt them again.	Журнал может содержать пароли, токены и все посещаемые адреса. Зашифрованные журналы используют случайный ключ, который Kyanite создаёт и хранит за вас (под защитой Android Keystore): копии файлов нечитаемы без этого приложения. Чтобы прочитать их другой программой или экспортировать, снимите эту галочку: они сразу расшифруются. Поставьте её снова, чтобы зашифровать заново.
+Folder: %s	Папка: %s
+Change the log folder	Изменить папку журналов
+Last log error: %s	Последняя ошибка журнала: %s
+Logs and rules per environment	Журналы и правила по средам
+View logs and rules…	Показать журналы и правила…
+Converting the logs…	Преобразование журналов…
+Decrypt the logs	Расшифровать журналы
+The existing logs will be rewritten as plain text and new ones will be saved in plain text: any app that can read the folder will be able to read them.	Существующие журналы будут переписаны открытым текстом, новые тоже будут сохраняться открытым текстом: любое приложение, способное читать папку, сможет их прочитать.
+Decrypt	Расшифровать
+Log folder	Папка журналов
+App storage (private, default)	Хранилище приложения (приватное, по умолчанию)
+Downloads/Kyanite-firewall	Загрузки/Kyanite-firewall
+Custom folder…	Своя папка…
+Cannot write to that folder	В эту папку нельзя записывать
+Choose an environment	Выберите среду
+LiveCD	LiveCD
+View the log	Показать журнал
+Clear the log	Очистить журнал
+Rules (%d)	Правила (%d)
+Delete the connection log of this environment?	Удалить журнал соединений этой среды?
+Done	Готово
+The log is empty.	Журнал пуст.
+No saved rules.	Нет сохранённых правил.
+Tap a rule to delete it	Нажмите на правило, чтобы удалить его
+Delete the rule	Удалить правило

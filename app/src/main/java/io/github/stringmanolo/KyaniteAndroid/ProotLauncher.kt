@@ -12,8 +12,11 @@ object ProotLauncher {
 
     fun createSession(
         ctx: Context, rootDir: File, client: TerminalSessionClient,
-        extraBinds: List<Pair<String, String>> = emptyList()
+        extraBinds: List<Pair<String, String>> = emptyList(),
+        fwScope: String? = null
     ): TerminalSession {
+        // Firewall: if it cannot be set up the session does not start (fail closed), it never runs unprotected.
+        val fwSock = if (Cfg.fwEnabled && fwScope != null) Firewall.start(ctx, fwScope) else null
         val lib = Paths.nativeLibDir(ctx)
         val root = rootDir.absolutePath
         val tmp = Paths.tmpDir(ctx).apply { mkdirs() }
@@ -29,6 +32,7 @@ object ProotLauncher {
             "-b", "/proc/self/fd/2:/dev/stderr",
             "-b", "$root/tmp:/dev/shm"
         )
+        if (fwSock != null) args += "--firewall=$fwSock"
         for ((name, f) in fakeProc(ctx)) args += listOf("-b", "${f.absolutePath}:/proc/$name")
         for ((host, guest) in extraBinds) args += listOf("-b", "$host:$guest")
         // shared storage is opt-in (Settings > Environment) and needs the Android permission, like termux-setup-storage

@@ -76,6 +76,8 @@ object WipeManager {
             Paths.ephemeralBase(ctx).listFiles()?.forEach { safeWipe(ctx, it) }
             Paths.tmpDir(ctx).listFiles()?.forEach { safeWipe(ctx, it) }
             File(ctx.filesDir, "rootfs").let { if (it.exists()) safeWipe(ctx, it) }
+            // firewall rules and logs (a log folder the user chose outside the app is never touched: see inApp())
+            for (n in listOf("fw", "fw-logs")) File(ctx.filesDir, n).let { if (it.exists()) safeWipe(ctx, it) }
 
             if (Cfg.wipeFillFree) FreeSpaceFill.run(ctx.filesDir) { pct, m -> progress(65 + pct * 35 / 100, m) }
 

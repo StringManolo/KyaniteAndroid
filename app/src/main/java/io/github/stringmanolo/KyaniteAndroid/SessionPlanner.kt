@@ -80,14 +80,14 @@ object SessionPlanner {
                 if (cfg.target == Target.SYSTEM) {
                     val id = activeSystem()
                     val root = SystemStore.openWorking(id, progress)
-                    Plan({ c -> ProotLauncher.createSession(ctx, root, c) }, { SystemStore.closeWorking(id, quiet) })
+                    Plan({ c -> ProotLauncher.createSession(ctx, root, c, fwScope = id) }, { SystemStore.closeWorking(id, quiet) })
                 } else {
                     SystemStore.ensureLivecd(progress)
                     val root = SystemStore.openWorking(SystemStore.LIVECD_ID, progress)
                     val (binds, closeMount) = try { mountSelected(root) } catch (t: Throwable) {
                         SystemStore.closeWorking(SystemStore.LIVECD_ID, quiet); throw t
                     }
-                    Plan({ c -> ProotLauncher.createSession(ctx, root, c, binds) }, {
+                    Plan({ c -> ProotLauncher.createSession(ctx, root, c, binds, SystemStore.LIVECD_ID) }, {
                         SystemStore.closeWorking(SystemStore.LIVECD_ID, quiet)
                         closeMount()
                     })
@@ -114,7 +114,8 @@ object SessionPlanner {
                 }
                 val b = binds
                 val cm = closeMount
-                Plan({ c -> ProotLauncher.createSession(ctx, dir, c, b) }, {
+                val fwScope = if (cfg.target == Target.SYSTEM) Cfg.activeSystem else SystemStore.LIVECD_ID
+                Plan({ c -> ProotLauncher.createSession(ctx, dir, c, b, fwScope) }, {
                     FsUtil.wipeTree(dir, if (cfg.secureWipe) WipeMode.RANDOM else WipeMode.NONE)
                     cm()
                 })

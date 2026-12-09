@@ -34,3 +34,7 @@
 - [ ] Big pastes sent by the IME itself (keyboard clipboard) still go through TerminalView on the main thread: needs the upstream fix in terminal-emulator
 - Add programable incremental securiry copies (in the future, cloud too)
 - Avoid Android closing the app when low memory (wake lock dosn't seem to do it)
+
+### Extra
+- Check for new features that Termux is missing.
+- Focus nee features also on usefull stuff for devs

@@ -1,11 +1,14 @@
 name: Prepare proot / QEMU / rootfs assets
-description: Downloads proot, (optionally) QEMU + VM boot assets (Alpine linux-virt kernel, packed as assets/vm/engine.tar.xz) and the signed Kyanite rootfs release for one CPU architecture, and places them where Gradle packages them.
+description: Downloads proot (own fork, latest release), (optionally) QEMU + VM boot assets (Alpine linux-virt kernel, packed as assets/vm/engine.tar.xz) and the signed Kyanite rootfs release for one CPU architecture, and places them where Gradle packages them.
 inputs:
   arch:
     description: "Target architecture: aarch64 (arm64-v8a) or armv7 (armeabi-v7a, 32-bit ARM)"
     default: "aarch64"
   kyanite-tag:
     description: "Kyanite release to ship: 'latest' or a tag such as v0.1.1 (pin a tag for reproducible builds)"
+    default: "latest"
+  proot-tag:
+    description: "StringManolo/proot-firewall release to ship: 'latest' or a tag such as v0.0.1 (pin a tag for reproducible builds)"
     default: "latest"
   with-vm:
     description: "Also build the VM-mode assets (adds roughly 60-100 MB to the APK). Ignored for armv7: there is no 32-bit QEMU build."
@@ -24,15 +27,52 @@ runs:
           *) echo "::error::unsupported arch '$INPUT_ARCH' (aarch64 or armv7)"; exit 1 ;;
         esac
         echo "KYANITE_ARCH=$INPUT_ARCH" >> "$GITHUB_ENV"
-    - shell: bash
-      run: sudo apt-get update -qq && sudo apt-get install -y -qq patchelf binutils xz-utils cpio zstd kmod curl openssl
-    - name: proot (termux/proot fork, from the Termux repo)
+
+    - name: Host tools
       shell: bash
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq patchelf binutils xz-utils cpio zstd kmod curl openssl
+
+    - name: proot (own fork StringManolo/proot-firewall, sha256-verified)
+      shell: bash
+      env:
+        PROOT_TAG: ${{ inputs.proot-tag }}
       run: |
-        python3 bash/termux_fetch.py --clean --pkg proot \
-          --bin usr/bin/proot=libproot.so \
-          --bin usr/libexec/proot/loader=libproot-loader.so \
-          --bin 'usr/libexec/proot/loader32=libproot-loader32.so?'
+        set -e
+        case "$KYANITE_ARCH" in aarch64) ABI=arm64-v8a ;; armv7) ABI=armeabi-v7a ;; esac
+        REPO="https://github.com/StringManolo/proot-firewall"
+        if [ "$PROOT_TAG" = "latest" ]; then
+          BASE="$REPO/releases/latest/download"
+          # record which release 'latest' pointed to (for the provenance file)
+          RESOLVED="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$REPO/releases/latest" | sed 's#.*/tag/##')"
+        else
+          BASE="$REPO/releases/download/$PROOT_TAG"
+          RESOLVED="$PROOT_TAG"
+        fi
+        echo "proot-firewall release: $RESOLVED"
+
+        OUT="app/src/main/jniLibs/$ABI"
+        rm -rf "$OUT"; mkdir -p "$OUT" /tmp/proot build-info
+        curl -fL --retry 3 "$BASE/SHA256SUMS" -o /tmp/proot/SHA256SUMS
+
+        want="proot-$KYANITE_ARCH proot-loader-$KYANITE_ARCH"
+        # the 32-bit loader only exists for arm64 (it runs armv7 programs inside proot)
+        if grep -q " proot-loader32-$KYANITE_ARCH\$" /tmp/proot/SHA256SUMS; then
+          want="$want proot-loader32-$KYANITE_ARCH"
+        fi
+        for f in $want; do curl -fL --retry 3 "$BASE/$f" -o "/tmp/proot/$f"; done
+        (cd /tmp/proot && for f in $want; do grep " $f\$" SHA256SUMS; done | sha256sum -c -)
+
+        install -m755 "/tmp/proot/proot-$KYANITE_ARCH"        "$OUT/libproot.so"
+        install -m755 "/tmp/proot/proot-loader-$KYANITE_ARCH" "$OUT/libproot-loader.so"
+        if [ -f "/tmp/proot/proot-loader32-$KYANITE_ARCH" ]; then
+          install -m755 "/tmp/proot/proot-loader32-$KYANITE_ARCH" "$OUT/libproot-loader32.so"
+        fi
+        {
+          echo "# proot: GPL-2.0, own fork https://github.com/StringManolo/proot-firewall (release $RESOLVED)"
+          for f in $want; do grep " $f\$" /tmp/proot/SHA256SUMS | sed 's/^/sha256 /'; done
+        } >> build-info/proot-provenance.txt
+        ls -l "$OUT"
+
     - name: QEMU + VM boot assets (packed in one xz, unpacked by the app on first VM use)
       if: inputs.with-vm == 'true' && inputs.arch == 'aarch64'
       shell: bash
@@ -42,11 +82,13 @@ runs:
           --bin usr/bin/qemu-system-aarch64=qemu-system-aarch64
         python3 bash/build_vm_assets.py
         bash bash/pack_vm_engine.sh
+
     - name: Kyanite rootfs (livecd image)
       shell: bash
       env:
         KYANITE_TAG: ${{ inputs.kyanite-tag }}
       run: bash bash/fetch-rootfs.sh
+
     - uses: actions/upload-artifact@v4
       with:
         name: provenance-${{ inputs.arch }}

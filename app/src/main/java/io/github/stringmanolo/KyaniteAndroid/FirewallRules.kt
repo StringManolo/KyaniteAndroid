@@ -8,7 +8,7 @@ import java.io.IOException
 import java.net.InetAddress
 
 /**
- * One firewall rule. Patterns: exe = program name or path with * and ? ("curl", "/usr/bin/*"), ip = address or CIDR
+ * One firewall rule. Patterns: exe = program name or path with * and ? ("curl", "/usr/bin/<program>"), ip = address or CIDR
  * ("93.184.216.34", "10.0.0.0/8", "2001:db8::/32"), ports = "53", "80,443", "8000-9000". Empty or "*" = anything.
  */
 data class FwRule(

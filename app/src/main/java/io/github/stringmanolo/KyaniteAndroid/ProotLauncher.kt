@@ -16,7 +16,7 @@ object ProotLauncher {
         fwScope: String? = null
     ): TerminalSession {
         // Firewall: if it cannot be set up the session does not start (fail closed), it never runs unprotected.
-        val fwSock = if (Cfg.fwEnabled && fwScope != null) Firewall.start(ctx, fwScope) else null
+        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli)) Firewall.start(ctx, fwScope) else null
         val lib = Paths.nativeLibDir(ctx)
         val root = rootDir.absolutePath
         val tmp = Paths.tmpDir(ctx).apply { mkdirs() }
@@ -32,7 +32,14 @@ object ProotLauncher {
             "-b", "/proc/self/fd/2:/dev/stderr",
             "-b", "$root/tmp:/dev/shm"
         )
-        if (fwSock != null) args += "--firewall=$fwSock"
+        if (fw?.fw != null) args += "--firewall=${fw.fw}"
+        // the "kyanite-firewall" command: the client binary and the app's socket are bind-mounted, nothing is written into the system
+        if (fw?.ctl != null) {
+            val client = File(lib, "libkyanite-fw.so")
+            if (client.exists()) {
+                args += listOf("-b", "${fw.ctl}:/run/kyanite-firewall.sock", "-b", "${client.absolutePath}:/usr/local/bin/kyanite-firewall")
+            }
+        }
         for ((name, f) in fakeProc(ctx)) args += listOf("-b", "${f.absolutePath}:/proc/$name")
         for ((host, guest) in extraBinds) args += listOf("-b", "$host:$guest")
         // shared storage is opt-in (Settings > Environment) and needs the Android permission, like termux-setup-storage

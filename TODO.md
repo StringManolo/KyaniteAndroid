@@ -26,7 +26,8 @@
 
 ### Security/Privacy
 - Check between stubby vs local VPN to send all traffic trought Tor.
-- Add MITM to use as firewall
+- Add MITM to the proot firewall
+- FUTURE: Since we already have firewall on proot-level, que need to modify the VPN to an actual VPN client that enroutes all traffic to specified VPN. (Need to make paid Kyanite VPN server and add it as one of the endpoints. Since there is no inapp purchases, this server will be blocked to everyone but me, showing a message that this private server is not available yet). Allow to conenct to any other VPN server the client wants by url or OpenVPN/Wireguard files. The paid plan should also include backups and access to KyaniteBlack pro, 24/7 support -automated email or AI in app responses while I'm not available- Also with the plan backend hacking for non root priviledged processes like nmap, AI access and access to custom scripts to setup hosting, secure servers and access to othe advanced features).
 
 ### QOL
 - [x] Add copy paste in windowed (selection bar inside the overlay; "More" > Copy full terminal in both modes; needs on-device testing)

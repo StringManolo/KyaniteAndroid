@@ -49,6 +49,10 @@ object Cfg {
     var fwLog by BoolP("fw_log", false)
     var fwLogEncrypt by BoolP("fw_log_encrypt", true)       // on by default: logs can hold passwords and tokens
     var fwLogDir by StrP("fw_log_dir", "")                  // "" = app private storage
+    var fwNotify by BoolP("fw_notify", false)               // notifications for the questions (the window is always used when it can be)
+    var fwCli by BoolP("fw_cli", false)                     // the "kyanite-firewall" command inside the environments
+    var fwCliWrite by BoolP("fw_cli_write", false)          // ...may it change rules, or only read?
+    var fwCliConfirm by BoolP("fw_cli_confirm", true)       // ...and does every change ask the user first
 
     // ---- first run
     /** true once the first-run setup has been decided (done or skipped). Never reset: deleting Kyanite later must not bring it back. */

@@ -422,3 +422,82 @@ The log is empty.	El registro está vacío.
 No saved rules.	No hay reglas guardadas.
 Tap a rule to delete it	Toca una regla para borrarla
 Delete the rule	Borrar la regla
+FIREWALL	CORTAFUEGOS
+FIREWALL · COMMAND	CORTAFUEGOS · COMANDO
+prog	prog
+dest	dest
+via	vía
+cmd	cmd
+program	programa
+address	dirección
+port	puerto
+RULE · what to remember (cleared = any)	REGLA · qué recordar (sin marcar = cualquiera)
+matches EVERYTHING: not allowed as a rule	coincide con TODO: no se permite como regla
+THIS ATTEMPT ONLY	SOLO ESTE INTENTO
+AND SAVE THE RULE ABOVE	Y GUARDAR LA REGLA DE ARRIBA
+Allow + rule	Permitir + regla
+Deny + rule	Denegar + regla
+A script or program inside this environment asked for this change.	Un script o programa de este entorno ha pedido este cambio.
+Allow this change?	¿Permitir este cambio?
+Firewall rules	Reglas del cortafuegos
++ Rule	+ Regla
++ Group	+ Grupo
+Import	Importar
+Export	Exportar
+General	General
+%d rule(s) · the first enabled rule that matches decides	%d regla(s) · decide la primera regla activa que coincide
+No rules yet. Rules are also created from the questions the firewall asks.	Aún no hay reglas. Las reglas también se crean desde las preguntas del cortafuegos.
+New group	Nuevo grupo
+That name is empty or already used.	Ese nombre está vacío o ya se usa.
+Rename the group	Renombrar el grupo
+Delete the group	Borrar el grupo
+Delete "%s" and its %d rule(s)?	¿Borrar "%s" y sus %d regla(s)?
+Title	Título
+e.g. DNS for dig	p. ej. DNS para dig
+Action	Acción
+curl, /usr/bin/*, * = any	curl, /usr/bin/*, * = cualquiera
+Address	Dirección
+93.184.216.34, 10.0.0.0/8, * = any	93.184.216.34, 10.0.0.0/8, * = cualquiera
+Ports	Puertos
+53, 80,443, 8000-9000, * = any	53, 80,443, 8000-9000, * = cualquiera
+Group	Grupo
+New group…	Nuevo grupo…
+Empty or * means any. The first enabled rule that matches decides, so order matters.	Vacío o * significa cualquiera. Decide la primera regla activa que coincide, así que el orden importa.
+New rule	Nueva regla
+Edit rule	Editar regla
+Invalid address: an IP, a CIDR like 10.0.0.0/8, or *	Dirección no válida: una IP, un CIDR como 10.0.0.0/8, o *
+Invalid ports: like 53, 80,443 or 8000-9000, or *	Puertos no válidos: como 53, 80,443 o 8000-9000, o *
+Cannot read that file.	No se puede leer ese archivo.
+Import the rules	Importar las reglas
+Add them to the current rules	Añadirlas a las reglas actuales
+Replace all the current rules	Reemplazar todas las reglas actuales
+Imported %d rule(s), skipped %d invalid.	Importadas %d regla(s), %d no válidas omitidas.
+That is not a valid rules file.	Ese no es un archivo de reglas válido.
+Firewall log	Registro del cortafuegos
+All	Todo
+Allowed	Permitidas
+Denied	Denegadas
+filter: program, address or port	filtrar: programa, dirección o puerto
+Refresh	Actualizar
+Loading…	Cargando…
+%d of %d entries · newest first	%d de %d entradas · las más recientes primero
+Nothing matches the filter.	Nada coincide con el filtro.
+The log is off. Turn on "Save a log of the connections" in Settings > Firewall.	El registro está desactivado. Activa "Guardar un registro de las conexiones" en Ajustes > Cortafuegos.
+time	hora
+verdict	veredicto
+Rule: allow this	Regla: permitir esto
+Rule: deny this	Regla: denegar esto
+Close	Cerrar
+Rule created: %s	Regla creada: %s
+Also show a notification for each question	Mostrar también una notificación por cada pregunta
+The question itself always appears as a window. The notification is optional and off by default; it is used anyway when the window cannot be shown, so there is always a way to answer.	La pregunta siempre aparece como una ventana. La notificación es opcional y está desactivada por defecto; se usa igualmente cuando no se puede mostrar la ventana, así siempre hay forma de responder.
+Rules and log of an environment	Reglas y registro de un entorno
+Rules…	Reglas…
+Connection log…	Registro de conexiones…
+Command for scripts	Comando para scripts
+Add the kyanite-firewall command to the environments	Añadir el comando kyanite-firewall a los entornos
+While this is on, the command kyanite-firewall exists inside your System / LiveCD: it reads the log and lists, exports and imports rules, so scripts can configure the firewall of a server. Nothing is installed in the system: the command is only there for sessions started with this box ticked. Run kyanite-firewall help inside.	Mientras esto esté activado, el comando kyanite-firewall existe dentro de tu Sistema / LiveCD: lee el registro y lista, exporta e importa reglas, para que los scripts puedan configurar el cortafuegos de un servidor. No se instala nada en el sistema: el comando solo está en las sesiones iniciadas con esta casilla marcada. Ejecuta kyanite-firewall help dentro.
+✗ This build of Kyanite does not include the command binary, so it will not appear.	✗ Esta versión de Kyanite no incluye el binario del comando, así que no aparecerá.
+Allow the command to change rules (otherwise it can only read)	Permitir que el comando cambie reglas (si no, solo puede leer)
+Ask me to confirm every change the command makes	Pedirme confirmación para cada cambio que haga el comando
+Careful: any program inside the environment can use the command, including the ones the firewall is meant to control. With confirmation off, a malicious program could allow itself. Keep confirmation on unless you trust everything that runs there.	Cuidado: cualquier programa del entorno puede usar el comando, incluidos los que el cortafuegos debe controlar. Sin confirmación, un programa malicioso podría permitirse a sí mismo. Deja la confirmación activada salvo que confíes en todo lo que se ejecuta ahí.

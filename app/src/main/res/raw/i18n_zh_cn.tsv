@@ -422,3 +422,82 @@ The log is empty.	日志为空。
 No saved rules.	没有已保存的规则。
 Tap a rule to delete it	点按规则即可删除
 Delete the rule	删除规则
+FIREWALL	防火墙
+FIREWALL · COMMAND	防火墙 · 命令
+prog	程序
+dest	目标
+via	方式
+cmd	命令行
+program	程序
+address	地址
+port	端口
+RULE · what to remember (cleared = any)	规则 · 要记住的内容（取消勾选 = 任意）
+matches EVERYTHING: not allowed as a rule	会匹配所有内容：不允许作为规则保存
+THIS ATTEMPT ONLY	仅此次尝试
+AND SAVE THE RULE ABOVE	并保存上面的规则
+Allow + rule	允许 + 规则
+Deny + rule	拒绝 + 规则
+A script or program inside this environment asked for this change.	此环境中的脚本或程序请求了此更改。
+Allow this change?	允许此更改？
+Firewall rules	防火墙规则
++ Rule	+ 规则
++ Group	+ 分组
+Import	导入
+Export	导出
+General	通用
+%d rule(s) · the first enabled rule that matches decides	%d 条规则 · 由第一条匹配的已启用规则决定
+No rules yet. Rules are also created from the questions the firewall asks.	还没有规则。规则也可以通过防火墙的提问来创建。
+New group	新建分组
+That name is empty or already used.	该名称为空或已被使用。
+Rename the group	重命名分组
+Delete the group	删除分组
+Delete "%s" and its %d rule(s)?	删除“%s”及其 %d 条规则？
+Title	标题
+e.g. DNS for dig	例如：dig 的 DNS
+Action	操作
+curl, /usr/bin/*, * = any	curl, /usr/bin/*, * = 任意
+Address	地址
+93.184.216.34, 10.0.0.0/8, * = any	93.184.216.34, 10.0.0.0/8, * = 任意
+Ports	端口
+53, 80,443, 8000-9000, * = any	53, 80,443, 8000-9000, * = 任意
+Group	分组
+New group…	新建分组…
+Empty or * means any. The first enabled rule that matches decides, so order matters.	留空或 * 表示任意。由第一条匹配的已启用规则决定，所以顺序很重要。
+New rule	新建规则
+Edit rule	编辑规则
+Invalid address: an IP, a CIDR like 10.0.0.0/8, or *	地址无效：应为 IP、形如 10.0.0.0/8 的 CIDR，或 *
+Invalid ports: like 53, 80,443 or 8000-9000, or *	端口无效：应类似 53、80,443 或 8000-9000，或 *
+Cannot read that file.	无法读取该文件。
+Import the rules	导入规则
+Add them to the current rules	添加到当前规则
+Replace all the current rules	替换所有当前规则
+Imported %d rule(s), skipped %d invalid.	已导入 %d 条规则，跳过 %d 条无效规则。
+That is not a valid rules file.	这不是有效的规则文件。
+Firewall log	防火墙日志
+All	全部
+Allowed	已允许
+Denied	已拒绝
+filter: program, address or port	筛选：程序、地址或端口
+Refresh	刷新
+Loading…	正在加载…
+%d of %d entries · newest first	%d / %d 条记录 · 最新的在前
+Nothing matches the filter.	没有符合筛选条件的内容。
+The log is off. Turn on "Save a log of the connections" in Settings > Firewall.	日志已关闭。请在 设置 > 防火墙 中开启“保存连接日志”。
+time	时间
+verdict	结果
+Rule: allow this	规则：允许此项
+Rule: deny this	规则：拒绝此项
+Close	关闭
+Rule created: %s	已创建规则：%s
+Also show a notification for each question	每个提问同时显示通知
+The question itself always appears as a window. The notification is optional and off by default; it is used anyway when the window cannot be shown, so there is always a way to answer.	提问本身始终以窗口形式出现。通知是可选的，默认关闭；当无法显示窗口时仍会使用通知，因此总有办法回答。
+Rules and log of an environment	某个环境的规则和日志
+Rules…	规则…
+Connection log…	连接日志…
+Command for scripts	脚本命令
+Add the kyanite-firewall command to the environments	在环境中添加 kyanite-firewall 命令
+While this is on, the command kyanite-firewall exists inside your System / LiveCD: it reads the log and lists, exports and imports rules, so scripts can configure the firewall of a server. Nothing is installed in the system: the command is only there for sessions started with this box ticked. Run kyanite-firewall help inside.	开启后，你的系统 / LiveCD 中会有 kyanite-firewall 命令：它可以读取日志，并列出、导出和导入规则，这样脚本就能配置服务器的防火墙。系统中不会安装任何东西：该命令只存在于勾选此项后启动的会话中。在里面运行 kyanite-firewall help。
+✗ This build of Kyanite does not include the command binary, so it will not appear.	✗ 此版本的 Kyanite 不包含该命令的二进制文件，因此不会出现。
+Allow the command to change rules (otherwise it can only read)	允许命令修改规则（否则只能读取）
+Ask me to confirm every change the command makes	命令的每次修改都需要我确认
+Careful: any program inside the environment can use the command, including the ones the firewall is meant to control. With confirmation off, a malicious program could allow itself. Keep confirmation on unless you trust everything that runs there.	注意：环境中的任何程序都可以使用该命令，包括防火墙本应管控的程序。关闭确认后，恶意程序可以放行自己。除非你信任那里运行的一切，否则请保持确认开启。

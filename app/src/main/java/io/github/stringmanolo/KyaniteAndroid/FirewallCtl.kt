@@ -1,0 +1,363 @@
+package io.github.stringmanolo.KyaniteAndroid
+
+import android.content.Context
+import android.net.LocalServerSocket
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
+import android.system.Os
+import android.util.Log
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+/**
+ * The server behind the `kyanite-firewall` command that is made available inside the environment while the setting is on
+ * (the small client binary and this socket are bind-mounted by proot at /usr/local/bin/kyanite-firewall and
+ * /run/kyanite-firewall.sock; nothing is written into the system, so with the setting off the command simply is not there).
+ * It lets scripts read the log, list / export / import rules, and create or change them.
+ *
+ * Wire protocol (the client is deliberately dumb, all the logic lives here and updates with the app):
+ *   client -> server: one line with the arguments separated by TAB (\\, \t and \n escaped).
+ *   server -> client: frames [type 1 byte][length 4 bytes big endian][payload]:
+ *       'O' stdout, 'E' stderr, 'X' exit status (decimal text, last frame),
+ *       'I' = "send me your stdin now": the client copies its stdin and then closes its side (only `rules import` asks).
+ *
+ * Security: every process of the environment can reach this socket. That is the point (scripts), and also why changes are
+ * off by default ("Allow the command to change rules") and can ask the user to confirm each one.
+ */
+class FirewallCtl(private val ctx: Context, private val scope: String) {
+    val socketPath: String = File(Paths.tmpDir(ctx).apply { mkdirs() }, "fwctl.sock").absolutePath
+    @Volatile private var running = false
+    private var server: LocalServerSocket? = null
+    private var bound: LocalSocket? = null
+
+    fun start() {
+        File(socketPath).delete()
+        val ls = LocalSocket()
+        ls.bind(LocalSocketAddress(socketPath, LocalSocketAddress.Namespace.FILESYSTEM))
+        try { Os.chmod(socketPath, 384) } catch (_: Exception) {}
+        bound = ls
+        server = LocalServerSocket(ls.fileDescriptor)
+        running = true
+        Thread({ acceptLoop() }, "kyanite-fwctl-accept").apply { isDaemon = true; start() }
+    }
+
+    fun stop() {
+        running = false
+        try { server?.close() } catch (_: Exception) {}
+        try { bound?.close() } catch (_: Exception) {}
+        server = null
+        bound = null
+        File(socketPath).delete()
+    }
+
+    private fun acceptLoop() {
+        while (running) {
+            val c = (try { server?.accept() } catch (e: IOException) { null }) ?: break
+            Thread({ serve(c) }, "kyanite-fwctl-conn").apply { isDaemon = true; start() }
+        }
+    }
+
+    // ------------------------------------------------------------------ transport
+
+    private class Io(val inp: InputStream, val out: OutputStream) {
+        private fun frame(type: Char, data: ByteArray) {
+            val h = ByteArray(5)
+            h[0] = type.code.toByte()
+            h[1] = (data.size ushr 24).toByte(); h[2] = (data.size ushr 16).toByte()
+            h[3] = (data.size ushr 8).toByte(); h[4] = data.size.toByte()
+            out.write(h); out.write(data); out.flush()
+        }
+        fun say(s: String) = frame('O', s.toByteArray(Charsets.UTF_8))
+        fun warn(s: String) = frame('E', s.toByteArray(Charsets.UTF_8))
+        fun exit(code: Int) = frame('X', code.toString().toByteArray())
+
+        /** Asks the client for its stdin and reads it to the end (at most 8 MiB). */
+        fun stdin(): String {
+            frame('I', ByteArray(0))
+            val buf = ByteArrayOutputStream()
+            val b = ByteArray(8192)
+            while (true) {
+                val n = inp.read(b)
+                if (n < 0) break
+                buf.write(b, 0, n)
+                if (buf.size() > (8 shl 20)) throw IOException("input too large")
+            }
+            return buf.toString("UTF-8")
+        }
+    }
+
+    private fun readLine(inp: InputStream): String? {
+        val buf = ByteArrayOutputStream()
+        while (true) {
+            val c = inp.read()
+            if (c < 0) return if (buf.size() == 0) null else buf.toString("UTF-8")
+            if (c == '\n'.code) return buf.toString("UTF-8")
+            buf.write(c)
+            if (buf.size() > (1 shl 20)) throw IOException("request too large")
+        }
+    }
+
+    private fun unescape(s: String): String {
+        if (!s.contains('\\')) return s
+        val sb = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length) {
+                when (s[i + 1]) { 'n' -> sb.append('\n'); 't' -> sb.append('\t'); '\\' -> sb.append('\\'); else -> sb.append(s[i + 1]) }
+                i += 2
+            } else { sb.append(c); i++ }
+        }
+        return sb.toString()
+    }
+
+    private fun serve(c: LocalSocket) {
+        try {
+            val io = Io(c.inputStream, c.outputStream)
+            val line = readLine(io.inp) ?: return
+            val args = if (line.isEmpty()) emptyList() else line.split('\t').map { unescape(it) }
+            val code = try { run(args, io) } catch (e: Exception) {
+                io.warn("error: ${e.message ?: e.javaClass.simpleName}\n"); 1
+            }
+            io.exit(code)
+        } catch (e: Exception) {
+            Log.w("FirewallCtl", "connection ended: $e")
+        } finally {
+            try { c.close() } catch (_: Exception) {}
+        }
+    }
+
+    // ------------------------------------------------------------------ commands
+
+    private class Opts(args: List<String>, val flags: Set<String>, val values: Set<String>) {
+        val pos = ArrayList<String>()
+        val v = HashMap<String, String>()
+        val f = HashSet<String>()
+        var error: String? = null
+
+        init {
+            var i = 0
+            while (i < args.size) {
+                val a = args[i]
+                if (a.startsWith("--")) {
+                    val eq = a.indexOf('=')
+                    val name = if (eq > 0) a.substring(2, eq) else a.substring(2)
+                    if (name in flags) f.add(name)
+                    else if (name in values) {
+                        if (eq > 0) v[name] = a.substring(eq + 1)
+                        else if (i + 1 < args.size) { i++; v[name] = args[i] }
+                        else error = "missing value for --$name"
+                    } else error = "unknown option --$name"
+                } else pos.add(a)
+                i++
+            }
+        }
+    }
+
+    private fun label() = SystemStore.info(scope)?.name ?: scope
+
+    private fun run(args: List<String>, io: Io): Int {
+        if (!Cfg.fwCli) {
+            io.warn("The firewall command is disabled in Kyanite (Settings > Firewall).\n")
+            return 3
+        }
+        val cmd = args.firstOrNull() ?: "help"
+        val rest = args.drop(1)
+        return when (cmd) {
+            "help", "-h", "--help" -> { io.say(HELP); 0 }
+            "status" -> status(io)
+            "rules" -> rules(rest, io)
+            "allow", "deny" -> addRule(cmd == "allow", rest, io)
+            "rm" -> byId(rest, io, "remove") { id -> if (FwRules.remove(scope, id)) 0 else notFound(io, id) }
+            "enable" -> byId(rest, io, "enable") { id -> setEnabled(id, true, io) }
+            "disable" -> byId(rest, io, "disable") { id -> setEnabled(id, false, io) }
+            "move" -> move(rest, io)
+            "group" -> group(rest, io)
+            "log" -> log(rest, io)
+            else -> { io.warn("unknown command: $cmd\nTry: kyanite-firewall help\n"); 2 }
+        }
+    }
+
+    /** Checks that changes are allowed and, if the user asked for it, that they confirm this one. */
+    private fun mayChange(io: Io, what: String, detail: List<String> = emptyList()): Boolean {
+        if (!Cfg.fwCliWrite) {
+            io.warn("Changes from the command are disabled. Enable \"Allow the command to change rules\" in Kyanite > Settings > Firewall.\n")
+            return false
+        }
+        if (Cfg.fwCliConfirm) {
+            val ok = Firewall.prompter(ctx).confirm(label(), "Allow this change?", listOf(what) + detail)
+            if (!ok) { io.warn("Denied by the user.\n"); return false }
+        }
+        return true
+    }
+
+    private fun notFound(io: Io, id: String): Int { io.warn("no rule with id $id\n"); return 1 }
+
+    private fun status(io: Io): Int {
+        val sb = StringBuilder()
+        sb.append("environment : ").append(label()).append('\n')
+        sb.append("firewall    : ").append(if (Cfg.fwEnabled) "on" else "off").append('\n')
+        sb.append("no rule     : ").append(Cfg.fwDefault).append('\n')
+        sb.append("local       : ").append(if (Cfg.fwLoopback) "allowed without asking" else "asked like the rest").append('\n')
+        sb.append("rules       : ").append(FwRules.count(scope)).append('\n')
+        sb.append("log         : ").append(if (Cfg.fwLog) "on" else "off")
+            .append(if (Cfg.fwLog && Cfg.fwLogEncrypt) " (encrypted)" else "").append('\n')
+        sb.append("changes     : ").append(if (Cfg.fwCliWrite) (if (Cfg.fwCliConfirm) "allowed, each one confirmed" else "allowed") else "read-only").append('\n')
+        io.say(sb.toString())
+        return 0
+    }
+
+    private fun rules(args: List<String>, io: Io): Int {
+        val sub = args.firstOrNull()
+        return when (sub) {
+            null, "list" -> {
+                val o = Opts(if (sub == null) args else args.drop(1), setOf("json"), emptySet())
+                if (o.error != null) { io.warn(o.error + "\n"); return 2 }
+                if ("json" in o.f) { io.say(FwRules.exportJson(scope) + "\n"); return 0 }
+                val sb = StringBuilder()
+                for (g in FwRules.groups(scope)) {
+                    sb.append("== ").append(if (g.name.isEmpty()) "General" else g.name).append(if (g.enabled) "" else "  (disabled)").append('\n')
+                    for (r in g.rules) {
+                        sb.append(String.format("%-6s %-3s %-5s %s", r.id, if (r.enabled) "on" else "off", if (r.allow) "ALLOW" else "DENY", r.pattern()))
+                        if (r.title != r.pattern()) sb.append("   # ").append(r.title)
+                        sb.append('\n')
+                    }
+                }
+                io.say(sb.toString())
+                0
+            }
+            "export" -> { io.say(FwRules.exportJson(scope) + "\n"); 0 }
+            "import" -> {
+                val o = Opts(args.drop(1), setOf("replace"), emptySet())
+                if (o.error != null) { io.warn(o.error + "\n"); return 2 }
+                val replace = "replace" in o.f
+                if (!mayChange(io, if (replace) "Import rules, REPLACING the current ones" else "Import rules (added to the current ones)")) return 4
+                val text = io.stdin()
+                val added = FwRules.importJson(scope, text, replace)
+                io.say("imported $added rule(s)" + (if (FwRules.lastSkipped > 0) ", skipped ${FwRules.lastSkipped} invalid" else "") + "\n")
+                0
+            }
+            else -> { io.warn("usage: rules [list|export|import [--replace]]\n"); 2 }
+        }
+    }
+
+    private fun addRule(allow: Boolean, args: List<String>, io: Io): Int {
+        val o = Opts(args, setOf("top", "all"), setOf("program", "address", "port", "title", "group"))
+        if (o.error != null) { io.warn(o.error + "\n"); return 2 }
+        if (o.pos.isNotEmpty()) { io.warn("unexpected argument: ${o.pos[0]}\n"); return 2 }
+        val exe = o.v["program"] ?: ""
+        val ip = o.v["address"] ?: ""
+        val ports = o.v["port"] ?: ""
+        if (!FwMatch.validIp(ip)) { io.warn("invalid --address (an IP, a CIDR like 10.0.0.0/8, or *)\n"); return 2 }
+        if (!FwMatch.validPorts(ports)) { io.warn("invalid --port (e.g. 53, 80,443, 8000-9000, or *)\n"); return 2 }
+        if (FwMatch.any(exe) && FwMatch.any(ip) && FwMatch.any(ports) && "all" !in o.f) {
+            io.warn("this rule would match everything; add --all if that is what you want\n"); return 2
+        }
+        val rule = FwRule("", o.v["title"] ?: "", true, allow, exe, ip, ports).withTitleIfEmpty()
+        if (!mayChange(io, (if (allow) "ALLOW " else "DENY ") + rule.pattern(), listOf("title: " + rule.title))) return 4
+        val saved = FwRules.upsertByTitle(scope, rule, o.v["group"] ?: "", "top" in o.f)
+        io.say(saved.id + "\n")
+        return 0
+    }
+
+    private fun byId(args: List<String>, io: Io, verb: String, act: (String) -> Int): Int {
+        if (args.size != 1) { io.warn("usage: $verb ID\n"); return 2 }
+        val found = FwRules.find(scope, args[0]) ?: return notFound(io, args[0])
+        if (!mayChange(io, "$verb rule ${args[0]}", listOf(found.second.pattern()))) return 4
+        return act(args[0])
+    }
+
+    private fun setEnabled(id: String, on: Boolean, io: Io): Int {
+        val f = FwRules.find(scope, id) ?: return notFound(io, id)
+        FwRules.update(scope, f.second.copy(enabled = on))
+        return 0
+    }
+
+    private fun move(args: List<String>, io: Io): Int {
+        if (args.size != 2) { io.warn("usage: move ID up|down|top|bottom\n"); return 2 }
+        val delta = when (args[1]) { "up" -> -1; "down" -> 1; "top" -> Int.MIN_VALUE; "bottom" -> Int.MAX_VALUE
+            else -> { io.warn("usage: move ID up|down|top|bottom\n"); return 2 } }
+        val f = FwRules.find(scope, args[0]) ?: return notFound(io, args[0])
+        if (!mayChange(io, "move rule ${args[0]} ${args[1]}", listOf(f.second.pattern()))) return 4
+        FwRules.move(scope, args[0], delta)
+        return 0
+    }
+
+    private fun group(args: List<String>, io: Io): Int {
+        val usage = "usage: group add NAME | rm NAME | rename OLD NEW | on NAME | off NAME\n"
+        val sub = args.firstOrNull() ?: run { io.warn(usage); return 2 }
+        val a = args.drop(1)
+        val ok: Boolean
+        when (sub) {
+            "add" -> { if (a.size != 1) { io.warn(usage); return 2 }
+                if (!mayChange(io, "add group ${a[0]}")) return 4
+                ok = FwRules.addGroup(scope, a[0]) }
+            "rm" -> { if (a.size != 1) { io.warn(usage); return 2 }
+                if (!mayChange(io, "delete group ${a[0]} and ITS RULES")) return 4
+                ok = FwRules.removeGroup(scope, a[0]) }
+            "rename" -> { if (a.size != 2) { io.warn(usage); return 2 }
+                if (!mayChange(io, "rename group ${a[0]} to ${a[1]}")) return 4
+                ok = FwRules.renameGroup(scope, a[0], a[1]) }
+            "on", "off" -> { if (a.size != 1) { io.warn(usage); return 2 }
+                if (!mayChange(io, "turn group ${a[0]} $sub")) return 4
+                ok = FwRules.setGroupEnabled(scope, a[0], sub == "on") }
+            else -> { io.warn(usage); return 2 }
+        }
+        if (!ok) { io.warn("not possible (the group does not exist, already exists, or is \"General\")\n"); return 1 }
+        return 0
+    }
+
+    private fun log(args: List<String>, io: Io): Int {
+        if (args.firstOrNull() == "clear") {
+            if (!mayChange(io, "clear the connection log")) return 4
+            FwLog.clear(scope)
+            return 0
+        }
+        val o = Opts(args, setOf("allow", "deny", "json"), setOf("tail"))
+        if (o.error != null) { io.warn(o.error + "\n"); return 2 }
+        val n = (o.v["tail"]?.toIntOrNull() ?: 50).coerceIn(1, 100000)
+        var list = FwLog.entries(scope, if ("allow" in o.f || "deny" in o.f) 100000 else n)
+        if ("allow" in o.f) list = list.filter { it.allow }
+        if ("deny" in o.f) list = list.filter { !it.allow }
+        list = list.takeLast(n)
+        val sb = StringBuilder()
+        for (e in list) {
+            if ("json" in o.f) {
+                sb.append(JSONObject().put("t", e.t).put("op", e.op).put("pid", e.pid).put("exe", e.exe).put("cmd", e.cmd)
+                    .put("fam", e.family).put("ip", e.ip).put("port", e.port).put("verdict", if (e.allow) "allow" else "deny").put("by", e.by).toString())
+            } else sb.append(FwLog.text(e))
+            sb.append('\n')
+        }
+        io.say(sb.toString())
+        if (list.isEmpty() && !Cfg.fwLog) io.warn("(the log is off: Settings > Firewall > Save a log of the connections)\n")
+        return 0
+    }
+
+    companion object {
+        const val HELP = """kyanite-firewall: read the connection log and manage the firewall rules of this environment.
+
+  status                          what is on and how many rules there are
+  rules [--json]                  list the rules (groups, order, ids)
+  rules export                    the rules as JSON on stdout
+  rules import [--replace]        read rules as JSON from stdin (add them, or replace all)
+  allow|deny [options]            create a rule; prints its id
+      --program P    program name or path, * and ? allowed (curl, /usr/bin/*)
+      --address A    IP or CIDR (93.184.216.34, 10.0.0.0/8, 2001:db8::/32)
+      --port N       53, 80,443, 8000-9000
+      --title T      a rule with this title is replaced instead of duplicated, so scripts can run twice
+      --group G      section of the list (created if needed)   --top   first in its section
+      --all          allow a rule that matches everything
+  rm ID | enable ID | disable ID  change a rule
+  move ID up|down|top|bottom      change the order (the first matching rule decides)
+  group add|rm|rename|on|off ...  sections of the list
+  log [--tail N] [--allow|--deny] [--json]    recent connections;  log clear
+
+Changes need "Allow the command to change rules" in Kyanite > Settings > Firewall, and may ask the user to confirm each one.
+Exit status: 0 ok, 1 failed, 2 wrong usage, 3 command disabled, 4 changes not allowed, 5 reserved.
+"""
+    }
+}

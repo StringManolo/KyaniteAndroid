@@ -422,3 +422,82 @@ The log is empty.	Журнал пуст.
 No saved rules.	Нет сохранённых правил.
 Tap a rule to delete it	Нажмите на правило, чтобы удалить его
 Delete the rule	Удалить правило
+FIREWALL	БРАНДМАУЭР
+FIREWALL · COMMAND	БРАНДМАУЭР · КОМАНДА
+prog	прог
+dest	назн
+via	через
+cmd	ком
+program	программа
+address	адрес
+port	порт
+RULE · what to remember (cleared = any)	ПРАВИЛО · что запомнить (снято = любое)
+matches EVERYTHING: not allowed as a rule	совпадает со ВСЕМ: как правило не разрешено
+THIS ATTEMPT ONLY	ТОЛЬКО ЭТА ПОПЫТКА
+AND SAVE THE RULE ABOVE	И СОХРАНИТЬ ПРАВИЛО ВЫШЕ
+Allow + rule	Разрешить + правило
+Deny + rule	Запретить + правило
+A script or program inside this environment asked for this change.	Скрипт или программа в этой среде запросили это изменение.
+Allow this change?	Разрешить это изменение?
+Firewall rules	Правила брандмауэра
++ Rule	+ Правило
++ Group	+ Группа
+Import	Импорт
+Export	Экспорт
+General	Общие
+%d rule(s) · the first enabled rule that matches decides	Правил: %d · решает первое включённое подходящее правило
+No rules yet. Rules are also created from the questions the firewall asks.	Правил пока нет. Правила также создаются из вопросов брандмауэра.
+New group	Новая группа
+That name is empty or already used.	Это имя пустое или уже занято.
+Rename the group	Переименовать группу
+Delete the group	Удалить группу
+Delete "%s" and its %d rule(s)?	Удалить «%s» и её правила (%d)?
+Title	Название
+e.g. DNS for dig	напр. DNS для dig
+Action	Действие
+curl, /usr/bin/*, * = any	curl, /usr/bin/*, * = любая
+Address	Адрес
+93.184.216.34, 10.0.0.0/8, * = any	93.184.216.34, 10.0.0.0/8, * = любой
+Ports	Порты
+53, 80,443, 8000-9000, * = any	53, 80,443, 8000-9000, * = любые
+Group	Группа
+New group…	Новая группа…
+Empty or * means any. The first enabled rule that matches decides, so order matters.	Пусто или * означает «любой». Решает первое включённое подходящее правило, поэтому порядок важен.
+New rule	Новое правило
+Edit rule	Изменить правило
+Invalid address: an IP, a CIDR like 10.0.0.0/8, or *	Неверный адрес: IP, CIDR вида 10.0.0.0/8 или *
+Invalid ports: like 53, 80,443 or 8000-9000, or *	Неверные порты: например 53, 80,443 или 8000-9000, или *
+Cannot read that file.	Не удаётся прочитать файл.
+Import the rules	Импорт правил
+Add them to the current rules	Добавить к текущим правилам
+Replace all the current rules	Заменить все текущие правила
+Imported %d rule(s), skipped %d invalid.	Импортировано правил: %d, пропущено неверных: %d.
+That is not a valid rules file.	Это не файл правил.
+Firewall log	Журнал брандмауэра
+All	Все
+Allowed	Разрешённые
+Denied	Запрещённые
+filter: program, address or port	фильтр: программа, адрес или порт
+Refresh	Обновить
+Loading…	Загрузка…
+%d of %d entries · newest first	%d из %d записей · сначала новые
+Nothing matches the filter.	Ничего не подходит под фильтр.
+The log is off. Turn on "Save a log of the connections" in Settings > Firewall.	Журнал выключен. Включите «Сохранять журнал соединений» в Настройки > Брандмауэр.
+time	время
+verdict	вердикт
+Rule: allow this	Правило: разрешить это
+Rule: deny this	Правило: запретить это
+Close	Закрыть
+Rule created: %s	Правило создано: %s
+Also show a notification for each question	Также показывать уведомление для каждого вопроса
+The question itself always appears as a window. The notification is optional and off by default; it is used anyway when the window cannot be shown, so there is always a way to answer.	Сам вопрос всегда появляется в виде окна. Уведомление необязательно и по умолчанию выключено; оно всё равно используется, если окно показать нельзя, так что ответить можно всегда.
+Rules and log of an environment	Правила и журнал среды
+Rules…	Правила…
+Connection log…	Журнал соединений…
+Command for scripts	Команда для скриптов
+Add the kyanite-firewall command to the environments	Добавить команду kyanite-firewall в среды
+While this is on, the command kyanite-firewall exists inside your System / LiveCD: it reads the log and lists, exports and imports rules, so scripts can configure the firewall of a server. Nothing is installed in the system: the command is only there for sessions started with this box ticked. Run kyanite-firewall help inside.	Пока это включено, команда kyanite-firewall есть внутри вашей Системы / LiveCD: она читает журнал, показывает, экспортирует и импортирует правила, чтобы скрипты могли настраивать брандмауэр сервера. В систему ничего не устанавливается: команда есть только в сессиях, запущенных с этой галочкой. Выполните kyanite-firewall help внутри.
+✗ This build of Kyanite does not include the command binary, so it will not appear.	✗ В этой сборке Kyanite нет бинарника команды, поэтому она не появится.
+Allow the command to change rules (otherwise it can only read)	Разрешить команде менять правила (иначе только чтение)
+Ask me to confirm every change the command makes	Спрашивать подтверждение для каждого изменения команды
+Careful: any program inside the environment can use the command, including the ones the firewall is meant to control. With confirmation off, a malicious program could allow itself. Keep confirmation on unless you trust everything that runs there.	Осторожно: любая программа в среде может использовать команду, в том числе те, которые брандмауэр должен контролировать. Без подтверждения вредоносная программа может разрешить сама себя. Оставьте подтверждение включённым, если не доверяете всему, что там запускается.

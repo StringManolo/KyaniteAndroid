@@ -699,17 +699,24 @@ class SettingsActivity : Activity() {
         ui.header(p, "Firewall", 0)
         ui.check(p, "Ask before every network connection", Cfg.fwEnabled) { Cfg.fwEnabled = it; show("fw") }
         ui.note(p, "When on, programs running in your System or LiveCD (not in the VM) ask for permission before connecting to an IP address, like a desktop firewall. It applies from the next session start. While a question is open, every program is paused.")
-        if (Cfg.fwEnabled && Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+        val canOverlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+        if (Cfg.fwEnabled && !canOverlay) {
             ui.note(p, "✗ To show the question over other apps, allow \"Display over other apps\". Without it you only get a notification with Allow / Deny buttons.", 8)
             ui.button(p, "Allow display over other apps", 4) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
         }
+        ui.check(p, "Also show a notification for each question", Cfg.fwNotify) { Cfg.fwNotify = it }
+        ui.note(p, "The question itself always appears as a window. The notification is optional and off by default; it is used anyway when the window cannot be shown, so there is always a way to answer.")
 
         ui.header(p, "When no rule matches")
         val policies = listOf("ask", "allow", "deny")
         ui.radios(p, listOf("Ask me", "Allow", "Deny"), policies.indexOf(Cfg.fwDefault).coerceAtLeast(0)) { Cfg.fwDefault = policies[it] }
         ui.check(p, "Allow local connections (127.0.0.1, ::1) without asking", Cfg.fwLoopback) { Cfg.fwLoopback = it }
+
+        ui.header(p, "Rules and log of an environment")
+        ui.button(p, "Rules…", 4) { fwPick(true) }
+        ui.button(p, "Connection log…", 4) { fwPick(false) }
 
         ui.header(p, "Connection log")
         ui.check(p, "Save a log of the connections", Cfg.fwLog) { Cfg.fwLog = it; show("fw") }
@@ -719,8 +726,19 @@ class SettingsActivity : Activity() {
         ui.button(p, "Change the log folder", 4) { pickLogDir() }
         FwLog.lastError?.let { ui.note(p, L.f("Last log error: %s", it), 4) }
 
-        ui.header(p, "Logs and rules per environment")
-        ui.button(p, "View logs and rules…", 4) { fwPickScope() }
+        ui.header(p, "Command for scripts")
+        ui.check(p, "Add the kyanite-firewall command to the environments", Cfg.fwCli) { Cfg.fwCli = it; show("fw") }
+        ui.note(p, "While this is on, the command kyanite-firewall exists inside your System / LiveCD: it reads the log and lists, exports and imports rules, so scripts can configure the firewall of a server. Nothing is installed in the system: the command is only there for sessions started with this box ticked. Run kyanite-firewall help inside.")
+        if (Cfg.fwCli) {
+            if (!java.io.File(Paths.nativeLibDir(this), "libkyanite-fw.so").exists()) {
+                ui.note(p, "✗ This build of Kyanite does not include the command binary, so it will not appear.", 8)
+            }
+            ui.check(p, "Allow the command to change rules (otherwise it can only read)", Cfg.fwCliWrite) { Cfg.fwCliWrite = it; show("fw") }
+            if (Cfg.fwCliWrite) {
+                ui.check(p, "Ask me to confirm every change the command makes", Cfg.fwCliConfirm) { Cfg.fwCliConfirm = it }
+                ui.note(p, "Careful: any program inside the environment can use the command, including the ones the firewall is meant to control. With confirmation off, a malicious program could allow itself. Keep confirmation on unless you trust everything that runs there.")
+            }
+        }
         return p
     }
 
@@ -776,48 +794,12 @@ class SettingsActivity : Activity() {
         if (ok) { Cfg.fwLogDir = path; show("fw") } else ui.toast("Cannot write to that folder")
     }
 
-    private fun fwPickScope() {
+    private fun fwPick(rules: Boolean) {
         val sc = listOf(SystemStore.LIVECD_ID to "LiveCD") + SystemStore.systems().map { it.id to it.name }
-        ui.choose("Choose an environment", sc.map { it.second }) { i -> fwScopeMenu(sc[i].first, sc[i].second) }
-    }
-
-    private fun fwScopeMenu(scope: String, name: String) {
-        ui.choose(name, listOf("View the log", "Clear the log", L.f("Rules (%d)", FwRules.list(scope).size))) {
-            when (it) {
-                0 -> fwShowLog(scope, name)
-                1 -> ui.confirm("Clear the log", "Delete the connection log of this environment?", "Delete") { FwLog.clear(scope); ui.toast("Done") }
-                else -> fwRules(scope)
-            }
-        }
-    }
-
-    private fun fwShowLog(scope: String, name: String) {
-        Thread {
-            val body = try {
-                FwLog.view(scope, 300).joinToString("\n").ifEmpty { L.t("The log is empty.") }
-            } catch (e: Exception) {
-                L.f("Failed: %s", e.message ?: e.javaClass.simpleName)
-            }
-            runOnUiThread {
-                val pad = ui.dp(16)
-                val tv = TextView(this).apply {
-                    this.text = body
-                    typeface = android.graphics.Typeface.MONOSPACE
-                    textSize = 11f
-                    setPadding(pad, pad, pad, pad)
-                    setTextIsSelectable(true)
-                }
-                AlertDialog.Builder(this).setTitle(name).setView(ScrollView(this).apply { addView(tv) })
-                    .setPositiveButton(L.t("OK"), null).show()
-            }
-        }.start()
-    }
-
-    private fun fwRules(scope: String) {
-        val rules = FwRules.list(scope)
-        if (rules.isEmpty()) { ui.toast("No saved rules."); return }
-        ui.choose("Tap a rule to delete it", rules.map { it.describe() }) { i ->
-            ui.confirm("Delete the rule", rules[i].describe(), "Delete") { FwRules.remove(scope, rules[i]); ui.toast("Done") }
+        ui.choose("Choose an environment", sc.map { it.second }) { i ->
+            expectReturn = true   // do not lock the app while moving between its own screens
+            val cls = if (rules) FirewallRulesActivity::class.java else FirewallLogActivity::class.java
+            startActivity(Intent(this, cls).putExtra("scope", sc[i].first).putExtra("name", sc[i].second))
         }
     }
 

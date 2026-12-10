@@ -59,6 +59,10 @@ runs:
         if grep -q " proot-loader32-$KYANITE_ARCH\$" /tmp/proot/SHA256SUMS; then
           want="$want proot-loader32-$KYANITE_ARCH"
         fi
+        # kyanite-firewall: the client of the app's firewall command (optional, older proot-firewall releases do not have it)
+        if grep -q " kyanite-fw-$KYANITE_ARCH\$" /tmp/proot/SHA256SUMS; then
+          want="$want kyanite-fw-$KYANITE_ARCH"
+        fi
         for f in $want; do curl -fL --retry 3 "$BASE/$f" -o "/tmp/proot/$f"; done
         (cd /tmp/proot && for f in $want; do grep " $f\$" SHA256SUMS; done | sha256sum -c -)
 
@@ -66,6 +70,9 @@ runs:
         install -m755 "/tmp/proot/proot-loader-$KYANITE_ARCH" "$OUT/libproot-loader.so"
         if [ -f "/tmp/proot/proot-loader32-$KYANITE_ARCH" ]; then
           install -m755 "/tmp/proot/proot-loader32-$KYANITE_ARCH" "$OUT/libproot-loader32.so"
+        fi
+        if [ -f "/tmp/proot/kyanite-fw-$KYANITE_ARCH" ]; then
+          install -m755 "/tmp/proot/kyanite-fw-$KYANITE_ARCH" "$OUT/libkyanite-fw.so"
         fi
         {
           echo "# proot: GPL-2.0, own fork https://github.com/StringManolo/proot-firewall (release $RESOLVED)"

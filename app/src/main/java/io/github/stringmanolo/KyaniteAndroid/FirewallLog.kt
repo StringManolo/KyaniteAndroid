@@ -88,6 +88,11 @@ object FwLogVault {
  * sealed on its own so a line can be appended without rewriting the file. The format is detected from the file itself,
  * so switching the setting converts the existing files right away ([convertAll]) and a half-converted folder still reads.
  */
+data class FwEntry(
+    val t: Long, val op: String, val pid: Int, val exe: String, val cmd: String,
+    val family: Int, val ip: String, val port: Int, val allow: Boolean, val by: String
+)
+
 object FwLog {
     private val MAGIC = "KYLOG1\n".toByteArray(Charsets.US_ASCII)
     private const val MAX_BYTES = 8L shl 20
@@ -211,33 +216,46 @@ object FwLog {
         }
     }
 
-    /** The last [max] entries, oldest first, in a human readable form. */
-    fun view(scope: String, max: Int): List<String> {
+    /** The last [max] raw JSON lines (older file first). Unreadable files are reported as a line starting with '!'. */
+    private fun lastLines(scope: String, max: Int): List<String> {
         val d = dir(scope)
         val keep = ArrayDeque<String>()
         synchronized(lock) {
             for (f in listOf(File(d, "connections.1.log"), File(d, "connections.log"))) {
                 try {
                     readLines(f) { line ->
-                        keep.addLast(format(line))
+                        keep.addLast(line)
                         if (keep.size > max) keep.removeFirst()
                     }
                 } catch (e: Exception) {
-                    keep.addLast("[${f.name}: ${e.message}]")
+                    keep.addLast("!${f.name}: ${e.message}")
                 }
             }
         }
         return keep.toList()
     }
 
-    private fun format(line: String): String = try {
+    /** The last [max] entries, oldest first. Lines that cannot be parsed are skipped. */
+    fun entries(scope: String, max: Int): List<FwEntry> = lastLines(scope, max).mapNotNull { parse(it) }
+
+    /** Everything, decrypted, one JSON object per line: what "export" writes. Works whether the files are encrypted or not. */
+    fun plainText(scope: String): String =
+        lastLines(scope, Int.MAX_VALUE).filter { !it.startsWith("!") }.joinToString("\n", postfix = "\n")
+
+    fun parse(line: String): FwEntry? = try {
         val j = JSONObject(line)
-        val time = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(j.getLong("t")))
-        val who = j.optString("exe").substringAfterLast('/').ifEmpty { "?" }
-        "$time  ${j.optString("verdict").uppercase(Locale.US).padEnd(5)}  $who → ${j.optString("ip")}:${j.optInt("port")}  (${j.optString("op")}, ${j.optString("by")}, pid ${j.optInt("pid")})"
-    } catch (e: Exception) {
-        line
-    }
+        FwEntry(
+            j.getLong("t"), j.optString("op"), j.optInt("pid"), j.optString("exe"), j.optString("cmd"),
+            j.optInt("fam"), j.optString("ip"), j.optInt("port"), j.optString("verdict") == "allow", j.optString("by")
+        )
+    } catch (e: Exception) { null }
+
+    fun fmtTime(t: Long, full: Boolean = false): String =
+        SimpleDateFormat(if (full) "yyyy-MM-dd HH:mm:ss" else "MM-dd HH:mm:ss", Locale.US).format(Date(t))
+
+    /** One line for the terminal: "07-21 12:01:02 ALLOW curl -> 93.184.216.34:443 (connect, rule, pid 12)". */
+    fun text(e: FwEntry): String =
+        "${fmtTime(e.t)}  ${if (e.allow) "ALLOW" else "DENY "}  ${e.exe.substringAfterLast('/').ifEmpty { "?" }} -> ${e.ip}:${e.port}  (${e.op}, ${e.by}, pid ${e.pid})"
 
     fun clear(scope: String) {
         synchronized(lock) {

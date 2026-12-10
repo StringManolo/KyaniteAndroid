@@ -23,7 +23,7 @@ android {
     // and the Kyanite rootfs binaries live there.
     targetSdk 28
     versionCode 100 + abiCode
-    versionName "2.0.0-preview1"
+    versionName "2.0.0-preview1.0.2"
     ndk { abiFilters targetAbi }
 
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

@@ -714,6 +714,21 @@ class SettingsActivity : Activity() {
         ui.radios(p, listOf("Ask me", "Allow", "Deny"), policies.indexOf(Cfg.fwDefault).coerceAtLeast(0)) { Cfg.fwDefault = policies[it] }
         ui.check(p, "Allow local connections (127.0.0.1, ::1) without asking", Cfg.fwLoopback) { Cfg.fwLoopback = it }
 
+        ui.header(p, "Names (local DNS)")
+        ui.check(p, "Resolve names with a local DNS", Cfg.fwDns) { Cfg.fwDns = it; show("fw") }
+        ui.note(p, "Needs the firewall on. The environment's name lookups (port 53) are sent to a resolver inside Kyanite, which forwards them to the real DNS servers. That lets questions, rules and logs show the domain (example.com) next to the address, and lets a rule that has only a domain block the lookup. It applies from the next session start. Lookups made over HTTPS (DoH) or over another port are not seen.")
+        if (Cfg.fwDns) {
+            ui.check(p, "Put name lookups in the log", Cfg.fwDnsLog) { Cfg.fwDnsLog = it }
+            ui.note(p, L.f("DNS servers: %s", if (Cfg.fwDnsUpstream.isEmpty()) L.t("those of the current network") else Cfg.fwDnsUpstream), 8)
+            ui.button(p, "Change the DNS servers", 4) {
+                ui.prompt("DNS servers", "1.1.1.1, 9.9.9.9 (empty = the network's own)", Cfg.fwDnsUpstream) { v ->
+                    val tokens = v.split(',', ' ', ';').map { it.trim() }.filter { it.isNotEmpty() }
+                    if (tokens.any { FwMatch.literal(it) == null }) ui.toast("Only IP addresses, separated by commas.")
+                    else { Cfg.fwDnsUpstream = tokens.joinToString(", "); show("fw") }
+                }
+            }
+        }
+
         ui.header(p, "Rules and log of an environment")
         ui.button(p, "Rules…", 4) { fwPick(true) }
         ui.button(p, "Connection log…", 4) { fwPick(false) }

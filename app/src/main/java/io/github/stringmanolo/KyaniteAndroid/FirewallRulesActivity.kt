@@ -197,6 +197,7 @@ class FirewallRulesActivity : Activity() {
         box.addView(actions, FwUi.lp(this, 3))
 
         val exe = field(box, L.t("Program"), L.t("curl, /usr/bin/*, * = any"), existing?.exe ?: "")
+        val host = field(box, L.t("Domain"), L.t("example.com, *.example.com, * = any"), existing?.host ?: "")
         val ip = field(box, L.t("Address"), L.t("93.184.216.34, 10.0.0.0/8, * = any"), existing?.ip ?: "")
         val ports = field(box, L.t("Ports"), L.t("53, 80,443, 8000-9000, * = any"), existing?.ports ?: "")
 
@@ -214,7 +215,7 @@ class FirewallRulesActivity : Activity() {
         }
         box.addView(bGroup, FwUi.lp(this, 3))
 
-        box.addView(FwUi.mono(this, L.t("Empty or * means any. The first enabled rule that matches decides, so order matters."), 11f, FwUi.DIM), FwUi.lp(this, 12))
+        box.addView(FwUi.mono(this, L.t("Empty or * means any. The first enabled rule that matches decides, so order matters. A domain only matches if the local DNS (Settings > Firewall > Resolve names) saw it looked up. A rule with only a domain also blocks the name lookup itself."), 11f, FwUi.DIM), FwUi.lp(this, 12))
 
         val dialog = AlertDialog.Builder(this)
             .setTitle(L.t(if (existing == null) "New rule" else "Edit rule"))
@@ -228,7 +229,7 @@ class FirewallRulesActivity : Activity() {
             val x = exe.text.toString().trim(); val a = ip.text.toString().trim(); val p = ports.text.toString().trim()
             if (!FwMatch.validIp(a)) { ui.toast("Invalid address: an IP, a CIDR like 10.0.0.0/8, or *"); return@setOnClickListener }
             if (!FwMatch.validPorts(p)) { ui.toast("Invalid ports: like 53, 80,443 or 8000-9000, or *"); return@setOnClickListener }
-            val rule = FwRule(existing?.id ?: "", title.text.toString().trim(), existing?.enabled ?: true, allow, x, a, p)
+            val rule = FwRule(existing?.id ?: "", title.text.toString().trim(), existing?.enabled ?: true, allow, x, a, p, host.text.toString().trim())
             if (existing == null) FwRules.add(scope, rule, target)
             else { FwRules.update(scope, rule); if (target != group) FwRules.moveToGroup(scope, existing.id, target) }
             dialog.dismiss()

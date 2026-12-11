@@ -23,7 +23,9 @@ import java.io.InputStreamReader
  */
 data class FwRequest(
     val seq: Long, val op: String, val pid: Int, val exe: String, val cmd: String,
-    val family: Int, val ip: String, val port: Int
+    val family: Int, val ip: String, val port: Int,
+    /** Names the address is known by (from the local DNS), most recent first; empty if unknown. */
+    val hosts: List<String> = emptyList()
 )
 
 enum class FwVerdict { ALLOW, DENY }
@@ -39,6 +41,7 @@ class FwSockets(val fw: String?, val ctl: String?)
 object Firewall {
     @Volatile private var engine: FirewallEngine? = null
     @Volatile private var ctl: FirewallCtl? = null
+    @Volatile private var dns: FirewallDns? = null
     @Volatile private var prompter: FirewallPrompter? = null
 
     /** One prompter for everything that needs to ask the user, so questions never overlap. */
@@ -53,7 +56,12 @@ object Firewall {
         var cs: String? = null
         try {
             if (Cfg.fwEnabled) {
-                val e = FirewallEngine(app, scope)
+                if (Cfg.fwDns) {
+                    val d = FirewallDns(app, scope)
+                    d.start()
+                    dns = d
+                }
+                val e = FirewallEngine(app, scope, dns)
                 e.start()
                 engine = e
                 fw = e.socketPath
@@ -74,11 +82,15 @@ object Firewall {
     @Synchronized fun stop() {
         engine?.stop(); engine = null
         ctl?.stop(); ctl = null
+        dns?.stop(); dns = null
         prompter?.shutdown(); prompter = null
     }
 }
 
-class FirewallEngine(private val ctx: Context, private val scope: String) {
+/** What to do with one request: allow, deny, or allow but connect somewhere else (the local DNS, later a proxy). */
+class FwDecision(val verdict: FwVerdict, val redirectIp: String? = null, val redirectPort: Int = 0)
+
+class FirewallEngine(private val ctx: Context, private val scope: String, private val dns: FirewallDns? = null) {
     val socketPath: String = File(Paths.tmpDir(ctx).apply { mkdirs() }, "fw.sock").absolutePath
 
     private val promptLock = Any()
@@ -140,8 +152,16 @@ class FirewallEngine(private val ctx: Context, private val scope: String) {
             while (running) {
                 val line = inp.readLine() ?: break
                 val req = parse(line)
-                val verdict = if (req == null) FwVerdict.DENY else decide(req)
-                out.write((if (verdict == FwVerdict.ALLOW) "A\n" else "D\n").toByteArray())
+                // the answer carries the number of the request it answers (proot checks it)
+                val answer = if (req == null) "D\t0\n" else {
+                    val d = decide(req.copy(hosts = FwHosts.names(req.ip)))
+                    when {
+                        d.verdict == FwVerdict.DENY -> "D\t${req.seq}\n"
+                        d.redirectIp != null -> "R\t${req.seq}\t${d.redirectIp}\t${d.redirectPort}\n"
+                        else -> "A\t${req.seq}\n"
+                    }
+                }
+                out.write(answer.toByteArray())
                 out.flush()
             }
         } catch (e: Exception) {
@@ -151,15 +171,26 @@ class FirewallEngine(private val ctx: Context, private val scope: String) {
         }
     }
 
-    private fun decide(req: FwRequest): FwVerdict {
+    /**
+     * In this order: our own resolver is always reachable; local addresses (if the user allows them); a saved rule; with the
+     * local DNS on, name lookups (port 53) go to it without a question per server; the default policy; the user.
+     * Whenever a name lookup is allowed and the local DNS is on, it is sent to the local DNS.
+     */
+    private fun decide(req: FwRequest): FwDecision {
+        val toOurDns = dns != null && req.ip == "127.0.0.1" && req.port == dns.port
+        if (toOurDns) return FwDecision(FwVerdict.ALLOW)
+
+        val lookup = dns != null && req.port == 53
         var verdict: FwVerdict
         var by: String
-        if (Cfg.fwLoopback && isLoopback(req.ip)) {
+        if (Cfg.fwLoopback && isLoopback(req.ip) && !lookup) {
             verdict = FwVerdict.ALLOW; by = "local"
         } else {
             val rule = FwRules.lookup(scope, req)
             if (rule != null) {
                 verdict = if (rule.allow) FwVerdict.ALLOW else FwVerdict.DENY; by = "rule"
+            } else if (lookup) {
+                verdict = FwVerdict.ALLOW; by = "dns"
             } else when (Cfg.fwDefault) {
                 "allow" -> { verdict = FwVerdict.ALLOW; by = "default" }
                 "deny" -> { verdict = FwVerdict.DENY; by = "default" }
@@ -169,8 +200,10 @@ class FirewallEngine(private val ctx: Context, private val scope: String) {
                 }
             }
         }
-        FwLog.record(scope, req, verdict, by)
-        return verdict
+        // name lookups are not logged here: the local DNS logs each name (a connection line per DNS server would only be noise)
+        if (!(lookup && by == "dns")) FwLog.record(scope, req, verdict, by)
+        if (verdict == FwVerdict.ALLOW && lookup && dns != null) return FwDecision(verdict, "127.0.0.1", dns.port)
+        return FwDecision(verdict)
     }
 
     /** One question at a time; the rules are looked at again once it is our turn (an earlier answer may cover this one). */

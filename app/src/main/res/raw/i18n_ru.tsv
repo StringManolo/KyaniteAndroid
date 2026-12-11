@@ -501,3 +501,18 @@ While this is on, the command kyanite-firewall exists inside your System / LiveC
 Allow the command to change rules (otherwise it can only read)	Разрешить команде менять правила (иначе только чтение)
 Ask me to confirm every change the command makes	Спрашивать подтверждение для каждого изменения команды
 Careful: any program inside the environment can use the command, including the ones the firewall is meant to control. With confirmation off, a malicious program could allow itself. Keep confirmation on unless you trust everything that runs there.	Осторожно: любая программа в среде может использовать команду, в том числе те, которые брандмауэр должен контролировать. Без подтверждения вредоносная программа может разрешить сама себя. Оставьте подтверждение включённым, если не доверяете всему, что там запускается.
+domain	домен
+host	хост
+Domain	Домен
+example.com, *.example.com, * = any	example.com, *.example.com, * = любой
+Empty or * means any. The first enabled rule that matches decides, so order matters. A domain only matches if the local DNS (Settings > Firewall > Resolve names) saw it looked up. A rule with only a domain also blocks the name lookup itself.	Пусто или * означает «любой». Решает первое включённое подходящее правило, поэтому порядок важен. Домен совпадает, только если локальный DNS (Настройки > Брандмауэр > Разрешать имена) видел его запрос. Правило только с доменом также блокирует сам запрос имени.
+Names (local DNS)	Имена (локальный DNS)
+Resolve names with a local DNS	Разрешать имена через локальный DNS
+Needs the firewall on. The environment's name lookups (port 53) are sent to a resolver inside Kyanite, which forwards them to the real DNS servers. That lets questions, rules and logs show the domain (example.com) next to the address, and lets a rule that has only a domain block the lookup. It applies from the next session start. Lookups made over HTTPS (DoH) or over another port are not seen.	Нужен включённый брандмауэр. Запросы имён среды (порт 53) отправляются в резолвер внутри Kyanite, который пересылает их настоящим DNS-серверам. Так вопросы, правила и журналы показывают домен (example.com) рядом с адресом, а правило только с доменом может блокировать запрос. Действует со следующего запуска сессии. Запросы по HTTPS (DoH) или через другой порт не видны.
+Put name lookups in the log	Записывать запросы имён в журнал
+DNS servers: %s	DNS-серверы: %s
+those of the current network	серверы текущей сети
+Change the DNS servers	Изменить DNS-серверы
+DNS servers	DNS-серверы
+1.1.1.1, 9.9.9.9 (empty = the network's own)	1.1.1.1, 9.9.9.9 (пусто = серверы самой сети)
+Only IP addresses, separated by commas.	Только IP-адреса через запятую.

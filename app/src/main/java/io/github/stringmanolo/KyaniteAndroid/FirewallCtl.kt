@@ -178,6 +178,7 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
             "move" -> move(rest, io)
             "group" -> group(rest, io)
             "log" -> log(rest, io)
+            "hosts" -> hosts(rest, io)
             else -> { io.warn("unknown command: $cmd\nTry: kyanite-firewall help\n"); 2 }
         }
     }
@@ -203,10 +204,26 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
         sb.append("firewall    : ").append(if (Cfg.fwEnabled) "on" else "off").append('\n')
         sb.append("no rule     : ").append(Cfg.fwDefault).append('\n')
         sb.append("local       : ").append(if (Cfg.fwLoopback) "allowed without asking" else "asked like the rest").append('\n')
+        sb.append("names       : ").append(if (Cfg.fwDns) "learned by the local DNS" else "off (Resolve names)").append('\n')
         sb.append("rules       : ").append(FwRules.count(scope)).append('\n')
         sb.append("log         : ").append(if (Cfg.fwLog) "on" else "off")
             .append(if (Cfg.fwLog && Cfg.fwLogEncrypt) " (encrypted)" else "").append('\n')
         sb.append("changes     : ").append(if (Cfg.fwCliWrite) (if (Cfg.fwCliConfirm) "allowed, each one confirmed" else "allowed") else "read-only").append('\n')
+        io.say(sb.toString())
+        return 0
+    }
+
+    /** The names the local DNS has seen for addresses: "hosts" lists them all, "hosts IP" the names of one address. */
+    private fun hosts(args: List<String>, io: Io): Int {
+        if (args.size > 1) { io.warn("usage: hosts [IP]\n"); return 2 }
+        if (!Cfg.fwDns) io.warn("(\"Resolve names\" is off: no names are learned. Settings > Firewall.)\n")
+        if (args.size == 1) {
+            val n = FwHosts.names(args[0])
+            io.say(n.joinToString("\n") + (if (n.isEmpty()) "" else "\n"))
+            return if (n.isEmpty()) 1 else 0
+        }
+        val sb = StringBuilder()
+        for ((ip, names) in FwHosts.dump()) sb.append(String.format("%-40s %s\n", ip, names.joinToString(" ")))
         io.say(sb.toString())
         return 0
     }
@@ -246,18 +263,19 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
     }
 
     private fun addRule(allow: Boolean, args: List<String>, io: Io): Int {
-        val o = Opts(args, setOf("top", "all"), setOf("program", "address", "port", "title", "group"))
+        val o = Opts(args, setOf("top", "all"), setOf("program", "address", "port", "host", "title", "group"))
         if (o.error != null) { io.warn(o.error + "\n"); return 2 }
         if (o.pos.isNotEmpty()) { io.warn("unexpected argument: ${o.pos[0]}\n"); return 2 }
         val exe = o.v["program"] ?: ""
         val ip = o.v["address"] ?: ""
         val ports = o.v["port"] ?: ""
+        val host = (o.v["host"] ?: "").trim()
         if (!FwMatch.validIp(ip)) { io.warn("invalid --address (an IP, a CIDR like 10.0.0.0/8, or *)\n"); return 2 }
         if (!FwMatch.validPorts(ports)) { io.warn("invalid --port (e.g. 53, 80,443, 8000-9000, or *)\n"); return 2 }
-        if (FwMatch.any(exe) && FwMatch.any(ip) && FwMatch.any(ports) && "all" !in o.f) {
+        if (FwMatch.any(exe) && FwMatch.any(ip) && FwMatch.any(ports) && FwMatch.any(host) && "all" !in o.f) {
             io.warn("this rule would match everything; add --all if that is what you want\n"); return 2
         }
-        val rule = FwRule("", o.v["title"] ?: "", true, allow, exe, ip, ports).withTitleIfEmpty()
+        val rule = FwRule("", o.v["title"] ?: "", true, allow, exe, ip, ports, host).withTitleIfEmpty()
         if (!mayChange(io, (if (allow) "ALLOW " else "DENY ") + rule.pattern(), listOf("title: " + rule.title))) return 4
         val saved = FwRules.upsertByTitle(scope, rule, o.v["group"] ?: "", "top" in o.f)
         io.say(saved.id + "\n")
@@ -328,7 +346,7 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
         for (e in list) {
             if ("json" in o.f) {
                 sb.append(JSONObject().put("t", e.t).put("op", e.op).put("pid", e.pid).put("exe", e.exe).put("cmd", e.cmd)
-                    .put("fam", e.family).put("ip", e.ip).put("port", e.port).put("verdict", if (e.allow) "allow" else "deny").put("by", e.by).toString())
+                    .put("fam", e.family).put("ip", e.ip).put("port", e.port).put("host", e.host).put("verdict", if (e.allow) "allow" else "deny").put("by", e.by).toString())
             } else sb.append(FwLog.text(e))
             sb.append('\n')
         }
@@ -347,6 +365,8 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
   allow|deny [options]            create a rule; prints its id
       --program P    program name or path, * and ? allowed (curl, /usr/bin/*)
       --address A    IP or CIDR (93.184.216.34, 10.0.0.0/8, 2001:db8::/32)
+      --host D       domain, * allowed (example.com, *.example.com); needs "Resolve names". A rule with only a domain
+                     also blocks the lookup of that name
       --port N       53, 80,443, 8000-9000
       --title T      a rule with this title is replaced instead of duplicated, so scripts can run twice
       --group G      section of the list (created if needed)   --top   first in its section
@@ -354,7 +374,8 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
   rm ID | enable ID | disable ID  change a rule
   move ID up|down|top|bottom      change the order (the first matching rule decides)
   group add|rm|rename|on|off ...  sections of the list
-  log [--tail N] [--allow|--deny] [--json]    recent connections;  log clear
+  log [--tail N] [--allow|--deny] [--json]    recent connections and name lookups;  log clear
+  hosts [IP]                      names the local DNS has seen for addresses
 
 Changes need "Allow the command to change rules" in Kyanite > Settings > Firewall, and may ask the user to confirm each one.
 Exit status: 0 ok, 1 failed, 2 wrong usage, 3 command disabled, 4 changes not allowed, 5 reserved.

@@ -13,13 +13,21 @@ import java.net.InetAddress
  */
 data class FwRule(
     val id: String, val title: String, val enabled: Boolean, val allow: Boolean,
-    val exe: String, val ip: String, val ports: String
+    val exe: String, val ip: String, val ports: String,
+    /** A domain pattern ("example.com", "*.example.com"). Needs the local DNS ("Resolve names") to know which names an address has. */
+    val host: String = ""
 ) {
-    fun matches(r: FwRequest) = FwMatch.exe(exe, r.exe) && FwMatch.ip(ip, r.ip) && FwMatch.ports(ports, r.port)
+    fun matches(r: FwRequest) =
+        FwMatch.exe(exe, r.exe) && FwMatch.ip(ip, r.ip) && FwMatch.ports(ports, r.port) && FwMatch.host(host, r.hosts)
 
-    /** "curl → 10.0.0.0/8 : 53" */
-    fun pattern(): String =
-        (if (FwMatch.any(exe)) "*" else exe) + " → " + (if (FwMatch.any(ip)) "*" else ip) + " : " + (if (FwMatch.any(ports)) "*" else ports)
+    /** True for a rule about a domain and nothing else: it can also be applied when the name is looked up. */
+    fun domainOnly() = !FwMatch.any(host) && FwMatch.any(exe) && FwMatch.any(ip) && FwMatch.any(ports)
+
+    /** "curl → example.com 10.0.0.0/8 : 53" */
+    fun pattern(): String {
+        val where = listOf(host, ip).filter { !FwMatch.any(it) }.joinToString(" ").ifEmpty { "*" }
+        return (if (FwMatch.any(exe)) "*" else exe) + " → " + where + " : " + (if (FwMatch.any(ports)) "*" else ports)
+    }
 
     fun withTitleIfEmpty() = if (title.isNotBlank()) this else copy(title = pattern())
 }
@@ -98,6 +106,13 @@ object FwMatch {
         }
     }
 
+    /** Domain patterns are matched, case-insensitively, against every name the address is known by. Unknown names never match. */
+    fun host(pattern: String, hosts: List<String>): Boolean {
+        if (any(pattern)) return true
+        val p = pattern.trim().lowercase()
+        return hosts.any { glob(p, it) }
+    }
+
     fun ports(spec: String, port: Int): Boolean {
         if (any(spec)) return true
         for (part in spec.split(',')) {
@@ -147,8 +162,8 @@ object FwRules {
     private fun parseRule(o: JSONObject, id: String): FwRule? {
         val exe = o.optString("exe", ""); val ip = o.optString("ip", ""); val ports = o.optString("ports", "")
         if (!FwMatch.validIp(ip) || !FwMatch.validPorts(ports)) return null
-        return FwRule(id, o.optString("title", ""), o.optBoolean("enabled", true), o.optBoolean("allow", false), exe, ip, ports)
-            .withTitleIfEmpty()
+        return FwRule(id, o.optString("title", ""), o.optBoolean("enabled", true), o.optBoolean("allow", false), exe, ip, ports,
+            o.optString("host", "").trim()).withTitleIfEmpty()
     }
 
     private fun read(scope: String): MutableList<G> {
@@ -197,7 +212,7 @@ object FwRules {
             val ra = JSONArray()
             for (r in g.rules) {
                 ra.put(JSONObject().put("id", r.id).put("title", r.title).put("enabled", r.enabled).put("allow", r.allow)
-                    .put("exe", r.exe).put("ip", r.ip).put("ports", r.ports))
+                    .put("exe", r.exe).put("ip", r.ip).put("ports", r.ports).put("host", r.host))
             }
             ga.put(JSONObject().put("name", g.name).put("enabled", g.enabled).put("rules", ra))
         }
@@ -227,6 +242,19 @@ object FwRules {
             for (r in g.rules) if (r.enabled && r.matches(req)) return r
         }
         return null
+    }
+
+    /**
+     * Should looking up [name] be refused (NXDOMAIN)? Only rules about a domain and nothing else count, in the usual order:
+     * the first enabled one that matches decides, so an allow above a deny keeps the name.
+     */
+    @Synchronized fun dnsBlocked(scope: String, name: String): Boolean {
+        val names = listOf(name.lowercase())
+        for (g in load(scope)) {
+            if (!g.enabled) continue
+            for (r in g.rules) if (r.enabled && r.domainOnly() && FwMatch.host(r.host, names)) return !r.allow
+        }
+        return false
     }
 
     @Synchronized fun find(scope: String, id: String): Pair<String, FwRule>? {
@@ -374,7 +402,7 @@ object FwRules {
             for (j in 0 until ra.length()) {
                 val r = parseRule(ra.getJSONObject(j), "")
                 if (r == null) { skipped++; continue }
-                if (g.rules.any { it.allow == r.allow && it.exe == r.exe && it.ip == r.ip && it.ports == r.ports }) continue
+                if (g.rules.any { it.allow == r.allow && it.exe == r.exe && it.ip == r.ip && it.ports == r.ports && it.host == r.host }) continue
                 g.rules.add(r.copy(id = newId(l)))
                 added++
             }

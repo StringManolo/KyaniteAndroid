@@ -46,6 +46,7 @@ class FirewallPrompter(private val ctx: Context) {
         var overlay: View? = null
         // what a saved rule pins down (connection questions only)
         var useExe = true
+        var useHost = false
         var useIp = true
         var usePort = true
     }
@@ -69,6 +70,8 @@ class FirewallPrompter(private val ctx: Context) {
         if (closed) return@synchronized FwAnswer(FwVerdict.DENY, null)
         val p = Pending(++counter, label, req, "", emptyList())
         if (req.exe == "?") p.useExe = false
+        // a name says more than an address that belongs to a CDN: when it is known, a saved rule uses it by default
+        if (req.hosts.isNotEmpty()) { p.useHost = true; p.useIp = false }
         wait(p)
         p.answer ?: FwAnswer(FwVerdict.DENY, null)
     }
@@ -100,7 +103,8 @@ class FirewallPrompter(private val ctx: Context) {
         val r = p.req
         val rule = if (!remember || r == null) null else FwRule(
             "", "", true, verdict == FwVerdict.ALLOW,
-            if (p.useExe) r.exe else "", if (p.useIp) r.ip else "", if (p.usePort) r.port.toString() else ""
+            if (p.useExe) r.exe else "", if (p.useIp) r.ip else "", if (p.usePort) r.port.toString() else "",
+            if (p.useHost) r.hosts.firstOrNull() ?: "" else ""
         ).withTitleIfEmpty()
         p.answer = FwAnswer(verdict, rule)
         p.latch.countDown()
@@ -147,7 +151,7 @@ class FirewallPrompter(private val ctx: Context) {
         val title = if (r != null) L.t("Allow this connection?") else L.t(p.title)
         val text = when {
             Cfg.hideNotifContent -> L.t("A program wants to connect.")
-            r != null -> "${exeName(r)} → ${r.ip}:${r.port}"
+            r != null -> "${exeName(r)} → ${r.hosts.firstOrNull() ?: r.ip}:${r.port}"
             else -> p.lines.firstOrNull() ?: ""
         }
         b.setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -216,6 +220,10 @@ class FirewallPrompter(private val ctx: Context) {
         val svc = serviceName(r.port)
         root.addView(row(L.t("prog"), r.exe), FwUi.lp(ctx, 8))
         root.addView(row(L.t("dest"), "${r.ip} : ${r.port}" + if (svc.isNotEmpty()) "  ($svc)" else ""), FwUi.lp(ctx, 3))
+        if (r.hosts.isNotEmpty()) {
+            val more = if (r.hosts.size > 1) "  (+${r.hosts.size - 1})" else ""
+            root.addView(row(L.t("host"), r.hosts[0] + more), FwUi.lp(ctx, 3))
+        }
         root.addView(row(L.t("via"), "${r.op} · IPv${r.family} · pid ${r.pid}", FwUi.DIM), FwUi.lp(ctx, 3))
         if (r.cmd.isNotEmpty()) root.addView(row(L.t("cmd"), r.cmd.take(160), FwUi.DIM), FwUi.lp(ctx, 3))
         root.addView(FwUi.divider(ctx), FwUi.lp(ctx, 8, -1, 1))
@@ -229,10 +237,11 @@ class FirewallPrompter(private val ctx: Context) {
 
         fun refresh() {
             val exe = if (p.useExe) r.exe else "*"   // the full path is what the saved rule matches
-            val ip = if (p.useIp) r.ip else "*"
+            val where = listOf(if (p.useHost) r.hosts.firstOrNull() ?: "" else "", if (p.useIp) r.ip else "").filter { it.isNotEmpty() }
+                .joinToString(" ").ifEmpty { "*" }
             val port = if (p.usePort) r.port.toString() else "*"
-            val any = !p.useExe && !p.useIp && !p.usePort
-            preview.text = if (any) L.t("matches EVERYTHING: not allowed as a rule") else "⇒ $exe → $ip : $port"
+            val any = !p.useExe && !p.useHost && !p.useIp && !p.usePort
+            preview.text = if (any) L.t("matches EVERYTHING: not allowed as a rule") else "⇒ $exe → $where : $port"
             preview.setTextColor(if (any) FwUi.WARN else FwUi.ACCENT)
             // a rule that matches everything is never created from here (use the rules screen on purpose)
             for (b in listOf(allowSave, denySave)) { b.alpha = if (any) 0.35f else 1f; b.isEnabled = !any }
@@ -240,6 +249,7 @@ class FirewallPrompter(private val ctx: Context) {
 
         if (r.exe == "?") root.addView(row(L.t("program"), L.t("unknown"), FwUi.DIM), FwUi.lp(ctx, 2))
         else root.addView(FwUi.toggle(ctx, L.t("program"), r.exe, p.useExe) { p.useExe = it; refresh() })
+        if (r.hosts.isNotEmpty()) root.addView(FwUi.toggle(ctx, L.t("domain"), r.hosts[0], p.useHost) { p.useHost = it; refresh() })
         root.addView(FwUi.toggle(ctx, L.t("address"), r.ip, p.useIp) { p.useIp = it; refresh() })
         root.addView(FwUi.toggle(ctx, L.t("port"), r.port.toString() + if (svc.isNotEmpty()) " ($svc)" else "", p.usePort) { p.usePort = it; refresh() })
         root.addView(preview, FwUi.lp(ctx, 4))

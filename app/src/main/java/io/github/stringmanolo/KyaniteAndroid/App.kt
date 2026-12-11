@@ -49,6 +49,9 @@ object Cfg {
     var fwLog by BoolP("fw_log", false)
     var fwLogEncrypt by BoolP("fw_log_encrypt", true)       // on by default: logs can hold passwords and tokens
     var fwLogDir by StrP("fw_log_dir", "")                  // "" = app private storage
+    var fwDns by BoolP("fw_dns", false)                     // local DNS: shows domains, can block them, redirects port 53 to the app
+    var fwDnsLog by BoolP("fw_dns_log", true)               // ...and the name lookups go to the log (when the log is on)
+    var fwDnsUpstream by StrP("fw_dns_upstream", "")        // "" = the DNS servers of the current network
     var fwNotify by BoolP("fw_notify", false)               // notifications for the questions (the window is always used when it can be)
     var fwCli by BoolP("fw_cli", false)                     // the "kyanite-firewall" command inside the environments
     var fwCliWrite by BoolP("fw_cli_write", false)          // ...may it change rules, or only read?

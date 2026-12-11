@@ -130,7 +130,8 @@ class FirewallLogActivity : Activity() {
         for ((i, b) in filterButtons.withIndex()) b.alpha = if (i == verdictFilter) 1f else 0.4f
         shown = all.asReversed().filter { e ->
             (verdictFilter == 0 || (verdictFilter == 1) == e.allow) &&
-                (query.isEmpty() || e.exe.lowercase().contains(query) || e.ip.contains(query) || e.port.toString() == query || e.cmd.lowercase().contains(query))
+                (query.isEmpty() || e.exe.lowercase().contains(query) || e.ip.contains(query) || e.port.toString() == query ||
+                    e.cmd.lowercase().contains(query) || e.host.lowercase().contains(query))
         }
         adapter.notifyDataSetChanged()
         summary.text = L.f("%d of %d entries · newest first", shown.size, all.size)
@@ -163,13 +164,18 @@ class FirewallLogActivity : Activity() {
 
             val col = LinearLayout(this@FirewallLogActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(9), dp(12), dp(9)) }
             val verdict = if (e.allow) "ALLOW" else "DENY "
-            val who = e.exe.substringAfterLast('/').ifEmpty { "?" }
+            val who = if (e.op == "dns") "DNS" else e.exe.substringAfterLast('/').ifEmpty { "?" }
             val l1 = SpannableStringBuilder(verdict + "  " + who)
             l1.setSpan(ForegroundColorSpan(color), 0, verdict.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             l1.setSpan(StyleSpan(android.graphics.Typeface.BOLD), 0, l1.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             col.addView(FwUi.mono(this@FirewallLogActivity, l1, 13f, FwUi.TEXT))
             val svc = serviceName(e.port)
-            col.addView(FwUi.mono(this@FirewallLogActivity, "→ ${e.ip} : ${e.port}" + if (svc.isNotEmpty()) "  ($svc)" else "", 12f, FwUi.TEXT))
+            if (e.op == "dns") {
+                col.addView(FwUi.mono(this@FirewallLogActivity, "${e.host}  →  ${e.ip.ifEmpty { "-" }}", 12f, FwUi.TEXT))
+            } else {
+                col.addView(FwUi.mono(this@FirewallLogActivity, "→ ${e.ip} : ${e.port}" + if (svc.isNotEmpty()) "  ($svc)" else "", 12f, FwUi.TEXT))
+                if (e.host.isNotEmpty()) col.addView(FwUi.mono(this@FirewallLogActivity, e.host, 12f, FwUi.ACCENT))
+            }
             col.addView(FwUi.mono(this@FirewallLogActivity, "${FwLog.fmtTime(e.t)} · ${e.op} · ${e.by}", 10f, FwUi.DIM))
             row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
 
@@ -187,7 +193,8 @@ class FirewallLogActivity : Activity() {
             text = L.t("time") + "     " + FwLog.fmtTime(e.t, true) + "\n" +
                 L.t("verdict") + "  " + (if (e.allow) "ALLOW" else "DENY") + "  (" + e.by + ")\n" +
                 L.t("program") + "  " + e.exe + "\n" +
-                L.t("dest") + "     " + e.ip + " : " + e.port + "  IPv" + e.family + "\n" +
+                L.t("dest") + "     " + e.ip + " : " + e.port + (if (e.family != 0) "  IPv" + e.family else "") + "\n" +
+                (if (e.host.isNotEmpty()) L.t("host") + "     " + e.host + "\n" else "") +
                 L.t("via") + "      " + e.op + " · pid " + e.pid + "\n" +
                 (if (e.cmd.isNotEmpty()) L.t("cmd") + "      " + e.cmd else "")
             typeface = android.graphics.Typeface.MONOSPACE
@@ -207,7 +214,10 @@ class FirewallLogActivity : Activity() {
     /** A rule for exactly this program, address and port, in the group "From log". */
     private fun makeRule(e: FwEntry, allow: Boolean) {
         val exe = if (e.exe == "?") "" else e.exe   // full path, like the rules made from the questions
-        val r = FwRules.add(scope, FwRule("", "", true, allow, exe, e.ip, e.port.toString()), "From log", top = true)
+        // a lookup entry becomes a rule about the domain (it also blocks the lookup); a connection one about program + address + port
+        val rule = if (e.op == "dns") FwRule("", "", true, allow, "", "", "", e.host)
+        else FwRule("", "", true, allow, exe, e.ip, e.port.toString())
+        val r = FwRules.add(scope, rule, "From log", top = true)
         ui.toast(L.f("Rule created: %s", r.pattern()))
     }
 

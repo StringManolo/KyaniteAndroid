@@ -88,9 +88,11 @@ object FwLogVault {
  * sealed on its own so a line can be appended without rewriting the file. The format is detected from the file itself,
  * so switching the setting converts the existing files right away ([convertAll]) and a half-converted folder still reads.
  */
+/** [op] is connect / sendto / sendmsg / sendmmsg, or "dns" for a name lookup (then [host] is the name and [ip] the answers). */
 data class FwEntry(
     val t: Long, val op: String, val pid: Int, val exe: String, val cmd: String,
-    val family: Int, val ip: String, val port: Int, val allow: Boolean, val by: String
+    val family: Int, val ip: String, val port: Int, val allow: Boolean, val by: String,
+    val host: String = ""
 )
 
 object FwLog {
@@ -110,9 +112,24 @@ object FwLog {
         val line = JSONObject()
             .put("t", System.currentTimeMillis())
             .put("op", req.op).put("pid", req.pid).put("exe", req.exe).put("cmd", req.cmd)
-            .put("fam", req.family).put("ip", req.ip).put("port", req.port)
+            .put("fam", req.family).put("ip", req.ip).put("port", req.port).put("host", req.hosts.firstOrNull() ?: "")
             .put("verdict", if (verdict == FwVerdict.ALLOW) "allow" else "deny").put("by", by)
             .toString()
+        write(scope, line)
+    }
+
+    /** One name lookup passing through the local DNS. [blocked] = refused by a domain rule. */
+    fun recordDns(scope: String, name: String, type: Int, rcode: Int, ips: List<String>, blocked: Boolean) {
+        if (!Cfg.fwLog || !Cfg.fwDnsLog) return
+        val line = JSONObject()
+            .put("t", System.currentTimeMillis()).put("op", "dns").put("pid", 0).put("exe", "").put("cmd", "type $type")
+            .put("fam", 0).put("ip", ips.take(4).joinToString(",")).put("port", 53).put("host", name)
+            .put("verdict", if (blocked) "deny" else "allow").put("by", if (blocked) "rule" else if (rcode == 0) "dns" else "dns rcode $rcode")
+            .toString()
+        write(scope, line)
+    }
+
+    private fun write(scope: String, line: String) {
         synchronized(lock) {
             try {
                 append(current(scope), line)
@@ -246,7 +263,8 @@ object FwLog {
         val j = JSONObject(line)
         FwEntry(
             j.getLong("t"), j.optString("op"), j.optInt("pid"), j.optString("exe"), j.optString("cmd"),
-            j.optInt("fam"), j.optString("ip"), j.optInt("port"), j.optString("verdict") == "allow", j.optString("by")
+            j.optInt("fam"), j.optString("ip"), j.optInt("port"), j.optString("verdict") == "allow", j.optString("by"),
+            j.optString("host")
         )
     } catch (e: Exception) { null }
 
@@ -254,8 +272,12 @@ object FwLog {
         SimpleDateFormat(if (full) "yyyy-MM-dd HH:mm:ss" else "MM-dd HH:mm:ss", Locale.US).format(Date(t))
 
     /** One line for the terminal: "07-21 12:01:02 ALLOW curl -> 93.184.216.34:443 (connect, rule, pid 12)". */
-    fun text(e: FwEntry): String =
-        "${fmtTime(e.t)}  ${if (e.allow) "ALLOW" else "DENY "}  ${e.exe.substringAfterLast('/').ifEmpty { "?" }} -> ${e.ip}:${e.port}  (${e.op}, ${e.by}, pid ${e.pid})"
+    fun text(e: FwEntry): String {
+        val verdict = if (e.allow) "ALLOW" else "DENY "
+        if (e.op == "dns") return "${fmtTime(e.t)}  $verdict  dns ${e.host} -> ${e.ip.ifEmpty { "-" }}  (${e.by})"
+        val name = if (e.host.isNotEmpty()) " [${e.host}]" else ""
+        return "${fmtTime(e.t)}  $verdict  ${e.exe.substringAfterLast('/').ifEmpty { "?" }} -> ${e.ip}:${e.port}$name  (${e.op}, ${e.by}, pid ${e.pid})"
+    }
 
     fun clear(scope: String) {
         synchronized(lock) {

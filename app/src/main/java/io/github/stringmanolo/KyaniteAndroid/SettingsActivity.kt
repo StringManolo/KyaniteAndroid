@@ -718,6 +718,15 @@ class SettingsActivity : Activity() {
         ui.check(p, "Resolve names with a local DNS", Cfg.fwDns) { Cfg.fwDns = it; show("fw") }
         ui.note(p, "Needs the firewall on. The environment's name lookups (port 53) are sent to a resolver inside Kyanite, which forwards them to the real DNS servers. That lets questions, rules and logs show the domain (example.com) next to the address, and lets a rule that has only a domain block the lookup. It applies from the next session start. Lookups made over HTTPS (DoH) or over another port are not seen.")
         if (Cfg.fwDns) {
+            ui.note(p, L.f("Listens on 127.0.0.1:%d (UDP and TCP). Test it inside the environment: dig @127.0.0.1 -p %d example.com", Cfg.fwDnsPort, Cfg.fwDnsPort), 8)
+            ui.button(p, "Change the DNS port", 4) {
+                ui.prompt("DNS port", "1024-65535", Cfg.fwDnsPort.toString()) { v ->
+                    val n = v.trim().toIntOrNull()
+                    if (n == null || n < 1024 || n > 65535) ui.toast("Choose a port between 1024 and 65535.")
+                    else { Cfg.fwDnsPort = n; show("fw") }
+                }
+            }
+            Firewall.notice?.let { ui.note(p, "✗ $it", 8) }
             ui.check(p, "Put name lookups in the log", Cfg.fwDnsLog) { Cfg.fwDnsLog = it }
             ui.note(p, L.f("DNS servers: %s", if (Cfg.fwDnsUpstream.isEmpty()) L.t("those of the current network") else Cfg.fwDnsUpstream), 8)
             ui.button(p, "Change the DNS servers", 4) {

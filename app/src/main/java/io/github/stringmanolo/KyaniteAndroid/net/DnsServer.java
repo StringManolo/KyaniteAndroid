@@ -42,19 +42,27 @@ public final class DnsServer {
         this.listener = listener;
     }
 
-    /** Starts listening on 127.0.0.1 and returns the port (UDP and TCP share it). */
-    public synchronized int start() throws IOException {
+    /** Starts on a free port (UDP and TCP share it) and returns it. */
+    public synchronized int start() throws IOException { return start(0); }
+
+    /**
+     * Starts listening on 127.0.0.1 and returns the port (UDP and TCP share it). [preferredPort] is tried first; if it is not
+     * free (or 0) another free port is used, so the caller must use the returned number.
+     */
+    public synchronized int start(int preferredPort) throws IOException {
         InetAddress lo = InetAddress.getByName("127.0.0.1");
         IOException last = null;
-        for (int attempt = 0; attempt < 20; attempt++) {
-            DatagramSocket u = new DatagramSocket(new InetSocketAddress(lo, 0));
+        for (int attempt = 0; attempt < 21 && udp == null; attempt++) {
+            int want = (attempt == 0) ? preferredPort : 0;
+            if (attempt == 0 && preferredPort <= 0) continue;
+            DatagramSocket u = null;
             try {
+                u = new DatagramSocket(new InetSocketAddress(lo, want));
                 ServerSocket t = new ServerSocket(u.getLocalPort(), 50, lo);
                 udp = u; tcp = t;
-                break;
             } catch (IOException e) {
                 last = e;
-                u.close();
+                if (u != null) u.close();
             }
         }
         if (udp == null) throw last != null ? last : new IOException("no free port");

@@ -39,6 +39,12 @@ class FwSockets(val fw: String?, val ctl: String?)
 
 /** Owns the listeners of the running session: proot's connection questions and (optionally) the command's socket. */
 object Firewall {
+    /** Something the user should know about the running firewall (an old proot, a busy DNS port...). Shown in Settings > Firewall. */
+    @Volatile var notice: String? = null
+
+    /** Port of the local DNS of the running session, or 0. */
+    fun dnsPort(): Int = dns?.port ?: 0
+
     @Volatile private var engine: FirewallEngine? = null
     @Volatile private var ctl: FirewallCtl? = null
     @Volatile private var dns: FirewallDns? = null
@@ -51,6 +57,7 @@ object Firewall {
     /** Starts what the settings ask for for [scope] (replacing the previous ones) and returns the unix socket paths. */
     @Synchronized fun start(ctx: Context, scope: String): FwSockets {
         stop()
+        notice = null
         val app = ctx.applicationContext
         var fw: String? = null
         var cs: String? = null
@@ -149,12 +156,19 @@ class FirewallEngine(private val ctx: Context, private val scope: String, privat
         try {
             val inp = BufferedReader(InputStreamReader(c.inputStream, Charsets.UTF_8))
             val out = c.outputStream
+            // A proot that understands redirects starts the conversation with "H<tab>2". An older one never says it, and reads
+            // any answer other than A as a deny: it must never be sent an R.
+            var redirects = false
             while (running) {
                 val line = inp.readLine() ?: break
+                if (line.startsWith("H\t")) {
+                    redirects = (line.substring(2).trim().toIntOrNull() ?: 0) >= 2
+                    continue
+                }
                 val req = parse(line)
                 // the answer carries the number of the request it answers (proot checks it)
                 val answer = if (req == null) "D\t0\n" else {
-                    val d = decide(req.copy(hosts = FwHosts.names(req.ip)))
+                    val d = decide(req.copy(hosts = FwHosts.names(req.ip)), redirects)
                     when {
                         d.verdict == FwVerdict.DENY -> "D\t${req.seq}\n"
                         d.redirectIp != null -> "R\t${req.seq}\t${d.redirectIp}\t${d.redirectPort}\n"
@@ -176,7 +190,7 @@ class FirewallEngine(private val ctx: Context, private val scope: String, privat
      * local DNS on, name lookups (port 53) go to it without a question per server; the default policy; the user.
      * Whenever a name lookup is allowed and the local DNS is on, it is sent to the local DNS.
      */
-    private fun decide(req: FwRequest): FwDecision {
+    private fun decide(req: FwRequest, redirects: Boolean): FwDecision {
         val toOurDns = dns != null && req.ip == "127.0.0.1" && req.port == dns.port
         if (toOurDns) return FwDecision(FwVerdict.ALLOW)
 
@@ -202,7 +216,11 @@ class FirewallEngine(private val ctx: Context, private val scope: String, privat
         }
         // name lookups are not logged here: the local DNS logs each name (a connection line per DNS server would only be noise)
         if (!(lookup && by == "dns")) FwLog.record(scope, req, verdict, by)
-        if (verdict == FwVerdict.ALLOW && lookup && dns != null) return FwDecision(verdict, "127.0.0.1", dns.port)
+        if (verdict == FwVerdict.ALLOW && lookup && dns != null) {
+            if (redirects) return FwDecision(verdict, "127.0.0.1", dns.port)
+            // the lookup is allowed as it is (so names keep resolving), but it cannot be sent to the local DNS
+            Firewall.notice = L.t("This proot is too old to redirect name lookups: update proot-firewall (v0.0.3 or newer). Domains are not shown until then.")
+        }
         return FwDecision(verdict)
     }
 

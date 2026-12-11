@@ -204,7 +204,7 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
         sb.append("firewall    : ").append(if (Cfg.fwEnabled) "on" else "off").append('\n')
         sb.append("no rule     : ").append(Cfg.fwDefault).append('\n')
         sb.append("local       : ").append(if (Cfg.fwLoopback) "allowed without asking" else "asked like the rest").append('\n')
-        sb.append("names       : ").append(if (Cfg.fwDns) "learned by the local DNS" else "off (Resolve names)").append('\n')
+        sb.append("names       : ").append(if (!Cfg.fwDns) "off (Resolve names)" else if (Firewall.dnsPort() > 0) "local DNS on 127.0.0.1:${Firewall.dnsPort()} (UDP and TCP)" else "on, starts with the next session").append('\n')
         sb.append("rules       : ").append(FwRules.count(scope)).append('\n')
         sb.append("log         : ").append(if (Cfg.fwLog) "on" else "off")
             .append(if (Cfg.fwLog && Cfg.fwLogEncrypt) " (encrypted)" else "").append('\n')

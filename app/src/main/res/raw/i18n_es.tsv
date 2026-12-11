@@ -516,3 +516,10 @@ Change the DNS servers	Cambiar los servidores DNS
 DNS servers	Servidores DNS
 1.1.1.1, 9.9.9.9 (empty = the network's own)	1.1.1.1, 9.9.9.9 (vacío = los de la propia red)
 Only IP addresses, separated by commas.	Solo direcciones IP, separadas por comas.
+DNS port %d was busy: the local DNS listens on %d instead.	El puerto DNS %d estaba ocupado: el DNS local escucha en el %d.
+This proot is too old to redirect name lookups: update proot-firewall (v0.0.3 or newer). Domains are not shown until then.	Este proot es demasiado antiguo para redirigir las consultas de nombres: actualiza proot-firewall (v0.0.3 o posterior). Hasta entonces no se muestran dominios.
+Listens on 127.0.0.1:%d (UDP and TCP). Test it inside the environment: dig @127.0.0.1 -p %d example.com	Escucha en 127.0.0.1:%d (UDP y TCP). Pruébalo dentro del entorno: dig @127.0.0.1 -p %d example.com
+Change the DNS port	Cambiar el puerto DNS
+DNS port	Puerto DNS
+1024-65535	1024-65535
+Choose a port between 1024 and 65535.	Elige un puerto entre 1024 y 65535.

@@ -516,3 +516,10 @@ Change the DNS servers	更改 DNS 服务器
 DNS servers	DNS 服务器
 1.1.1.1, 9.9.9.9 (empty = the network's own)	1.1.1.1, 9.9.9.9（留空 = 网络自带的）
 Only IP addresses, separated by commas.	只能填写 IP 地址，用逗号分隔。
+DNS port %d was busy: the local DNS listens on %d instead.	DNS 端口 %d 已被占用：本地 DNS 改为监听 %d。
+This proot is too old to redirect name lookups: update proot-firewall (v0.0.3 or newer). Domains are not shown until then.	此 proot 版本过旧，无法重定向名称查询：请更新 proot-firewall（v0.0.3 或更新）。在此之前不会显示域名。
+Listens on 127.0.0.1:%d (UDP and TCP). Test it inside the environment: dig @127.0.0.1 -p %d example.com	监听 127.0.0.1:%d（UDP 和 TCP）。可在环境内测试：dig @127.0.0.1 -p %d example.com
+Change the DNS port	更改 DNS 端口
+DNS port	DNS 端口
+1024-65535	1024-65535
+Choose a port between 1024 and 65535.	请选择 1024 到 65535 之间的端口。

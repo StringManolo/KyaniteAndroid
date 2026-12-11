@@ -174,6 +174,21 @@ public class DnsCheck {
         DnsMessage em = DnsMessage.parse(er, er.length);
         check("errorResponse echoes id + question, sets QR/RA and the code", em.id == 0xABCD && em.qname.equals("x.test") && em.rcode() == 5 && (er[3] & 0x80) != 0 && em.answers.isEmpty());
 
+        // 9: a chosen port is used when it is free, another one when it is not
+        ServerSocket probe = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")); int free = probe.getLocalPort(); probe.close();
+        DnsServer onFixed = new DnsServer(Arrays.asList(new InetSocketAddress("127.0.0.1", up)), l);
+        int fp = onFixed.start(free);
+        check("the preferred port is used when free (UDP and TCP)", fp == free);
+        r = udp(fp, query(0x0A0A, "www.example.com", 1));
+        check("...and it answers there", DnsMessage.parse(r, r.length).answers.size() == 3);
+        Socket tcpc = new Socket("127.0.0.1", fp); tcpc.close();
+        DnsServer onBusy = new DnsServer(Arrays.asList(new InetSocketAddress("127.0.0.1", up)), l);
+        int bp2 = onBusy.start(free);
+        check("a busy preferred port falls back to another free one", bp2 != free && bp2 > 0);
+        r = udp(bp2, query(0x0B0B, "www.example.com", 1));
+        check("...which answers too", DnsMessage.parse(r, r.length).answers.size() == 3);
+        onFixed.stop(); onBusy.stop();
+
         srv.stop(); broken.stop(); two.stop();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);

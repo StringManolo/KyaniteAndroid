@@ -77,7 +77,10 @@ class FirewallDns(private val ctx: Context, private val scope: String) {
                 FwLog.recordDns(scope, name, type, rcode, answers.filter { it.address != null }.map { it.data }, false)
             }
         })
-        port = s.start()
+        port = s.start(Cfg.fwDnsPort)
+        if (port != Cfg.fwDnsPort) {
+            Firewall.notice = L.f("DNS port %d was busy: the local DNS listens on %d instead.", Cfg.fwDnsPort, port)
+        }
         server = s
     }
 

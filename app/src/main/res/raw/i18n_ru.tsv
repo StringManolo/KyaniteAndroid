@@ -516,3 +516,10 @@ Change the DNS servers	Изменить DNS-серверы
 DNS servers	DNS-серверы
 1.1.1.1, 9.9.9.9 (empty = the network's own)	1.1.1.1, 9.9.9.9 (пусто = серверы самой сети)
 Only IP addresses, separated by commas.	Только IP-адреса через запятую.
+DNS port %d was busy: the local DNS listens on %d instead.	DNS-порт %d был занят: локальный DNS слушает порт %d.
+This proot is too old to redirect name lookups: update proot-firewall (v0.0.3 or newer). Domains are not shown until then.	Этот proot слишком старый для перенаправления запросов имён: обновите proot-firewall (v0.0.3 или новее). До этого домены не показываются.
+Listens on 127.0.0.1:%d (UDP and TCP). Test it inside the environment: dig @127.0.0.1 -p %d example.com	Слушает 127.0.0.1:%d (UDP и TCP). Проверка внутри среды: dig @127.0.0.1 -p %d example.com
+Change the DNS port	Изменить DNS-порт
+DNS port	DNS-порт
+1024-65535	1024-65535
+Choose a port between 1024 and 65535.	Выберите порт от 1024 до 65535.

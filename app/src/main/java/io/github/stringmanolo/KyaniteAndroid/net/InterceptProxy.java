@@ -164,7 +164,8 @@ public final class InterceptProxy {
                     : new SequenceInputStream(new ByteArrayInputStream(rec), new ByteArrayInputStream(rest));
                 SSLSocket cs;
                 try {
-                    cs = (SSLSocket) serverContext(host).getSocketFactory().createSocket(client, consumed, true);
+                    //cs = (SSLSocket) serverContext(host).getSocketFactory().createSocket(client, consumed, true);
+                    cs = (SSLSocket) serverContext(host).getSocketFactory().createSocket(client, host, consumed, true);
                     cs.setUseClientMode(false);
                     cs.startHandshake();
                 } catch (Exception e) {

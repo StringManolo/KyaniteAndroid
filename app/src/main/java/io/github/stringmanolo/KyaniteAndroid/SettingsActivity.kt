@@ -738,9 +738,48 @@ class SettingsActivity : Activity() {
             }
         }
 
+        ui.header(p, "Traffic inspection (HTTP and HTTPS)")
+        ui.check(p, "Inspect HTTP and HTTPS traffic", Cfg.fwMitm) { Cfg.fwMitm = it; show("fw") }
+        ui.note(p, "Needs the firewall on. Connections to the chosen ports go through a proxy inside Kyanite that opens HTTPS with a certificate of its own, so the traffic can be read, logged, changed or blocked by content rules. Programs have to trust the Kyanite CA: for the session it is added to the certificate bundle they read (nothing is written into the system), which covers curl, wget, git, apt, pip and Node. It does NOT cover programs with their own list of certificates (Go, Java, Firefox), nor those that pin a certificate: those will refuse the connection. Applies from the next session start.")
+        if (Cfg.fwMitm) {
+            if (!Cfg.fwEnabled) ui.note(p, "✗ Inspection needs \"Ask before every network connection\" (the first box of this screen).", 8)
+            Firewall.notice?.let { ui.note(p, "✗ $it", 8) }
+            ui.note(p, L.f("Ports inspected: %s   ·   proxy port: %d", Cfg.fwMitmPorts, Cfg.fwMitmPort), 8)
+            ui.button(p, "Change the ports to inspect", 4) {
+                ui.prompt("Ports to inspect", "80,443", Cfg.fwMitmPorts) { v ->
+                    val t = v.trim()
+                    if (t.isEmpty() || !FwMatch.validPorts(t)) ui.toast("Use ports like 80,443 or 8000-9000.")
+                    else { Cfg.fwMitmPorts = t; show("fw") }
+                }
+            }
+            ui.button(p, "Change the proxy port", 4) {
+                ui.prompt("Proxy port", "1024-65535", Cfg.fwMitmPort.toString()) { v ->
+                    val n = v.trim().toIntOrNull()
+                    if (n == null || n < 1024 || n > 65535) ui.toast("Choose a port between 1024 and 65535.")
+                    else { Cfg.fwMitmPort = n; show("fw") }
+                }
+            }
+            ui.check(p, "Show bodies decompressed (gzip, deflate, br, zstd)", Cfg.fwMitmDecompress) { Cfg.fwMitmDecompress = it }
+            ui.check(p, "Keep the start of the bodies in the log", Cfg.fwMitmLogBodies) { Cfg.fwMitmLogBodies = it }
+            ui.note(p, "Bodies in the log can contain passwords and personal data. They are encrypted like the rest of the log if \"Encrypt the logs\" is on. With decompression off, bodies are logged as they travel.")
+            ui.check(p, "Block QUIC (UDP 443) so programs use TCP", Cfg.fwMitmBlockQuic) { Cfg.fwMitmBlockQuic = it }
+            ui.note(p, try { L.f("CA fingerprint (SHA-256): %s", FwCa.fingerprint()) } catch (e: Exception) { L.f("Failed: %s", e.message ?: e.javaClass.simpleName) }, 8)
+            ui.button(p, "Export the CA certificate", 4) {
+                picker(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/x-pem-file").putExtra(Intent.EXTRA_TITLE, "kyanite-firewall-ca.pem"), REQ_EXPORT_CA)
+            }
+            ui.button(p, "Create a new CA", 4) {
+                ui.confirm("Create a new CA", "The current CA stops being used and a new one is made. Programs that had the old one saved (an exported copy) will refuse the inspection until they get the new one.", "Create") {
+                    try { FwCa.reset(); ui.toast("Done") } catch (e: Exception) { ui.toast(L.f("Failed: %s", e.message ?: e.javaClass.simpleName)) }
+                    show("fw")
+                }
+            }
+            ui.button(p, "Content rules…", 4) { fwPick(2) }
+        }
+
         ui.header(p, "Rules and log of an environment")
-        ui.button(p, "Rules…", 4) { fwPick(true) }
-        ui.button(p, "Connection log…", 4) { fwPick(false) }
+        ui.button(p, "Rules…", 4) { fwPick(0) }
+        ui.button(p, "Connection log…", 4) { fwPick(1) }
 
         ui.header(p, "Connection log")
         ui.check(p, "Save a log of the connections", Cfg.fwLog) { Cfg.fwLog = it; show("fw") }
@@ -818,11 +857,16 @@ class SettingsActivity : Activity() {
         if (ok) { Cfg.fwLogDir = path; show("fw") } else ui.toast("Cannot write to that folder")
     }
 
-    private fun fwPick(rules: Boolean) {
+    /** kind: 0 = rules, 1 = connection log, 2 = content rules */
+    private fun fwPick(kind: Int) {
         val sc = listOf(SystemStore.LIVECD_ID to "LiveCD") + SystemStore.systems().map { it.id to it.name }
         ui.choose("Choose an environment", sc.map { it.second }) { i ->
             expectReturn = true   // do not lock the app while moving between its own screens
-            val cls = if (rules) FirewallRulesActivity::class.java else FirewallLogActivity::class.java
+            val cls = when (kind) {
+                0 -> FirewallRulesActivity::class.java
+                2 -> FirewallContentRulesActivity::class.java
+                else -> FirewallLogActivity::class.java
+            }
             startActivity(Intent(this, cls).putExtra("scope", sc[i].first).putExtra("name", sc[i].second))
         }
     }
@@ -957,6 +1001,15 @@ class SettingsActivity : Activity() {
                 val pending = Updater.pendingApk(this)
                 if (pending != null && Updater.canInstall(this)) picker(Updater.installIntent(this, pending.first), REQ_INSTALL)
             }
+            REQ_EXPORT_CA -> {
+                val uri = data?.data
+                if (resultCode == Activity.RESULT_OK && uri != null) {
+                    try {
+                        contentResolver.openOutputStream(uri, "wt")?.use { it.write(FwCa.pem().toByteArray(Charsets.US_ASCII)) }
+                        ui.toast("Done")
+                    } catch (e: Exception) { ui.toast(L.f("Failed: %s", e.message ?: e.javaClass.simpleName)) }
+                }
+            }
             REQ_INSTALL -> show("upd")
         }
     }
@@ -991,5 +1044,6 @@ class SettingsActivity : Activity() {
         private const val REQ_UNKNOWN = 8
         private const val REQ_INSTALL = 9
         private const val REQ_FWLOG = 10
+        private const val REQ_EXPORT_CA = 11
     }
 }

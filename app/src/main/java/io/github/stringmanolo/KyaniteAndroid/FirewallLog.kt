@@ -4,6 +4,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.DataInputStream
@@ -92,7 +93,9 @@ object FwLogVault {
 data class FwEntry(
     val t: Long, val op: String, val pid: Int, val exe: String, val cmd: String,
     val family: Int, val ip: String, val port: Int, val allow: Boolean, val by: String,
-    val host: String = ""
+    val host: String = "",
+    /** For op == "http": the request and the answer; [raw] is the whole JSON line (headers, notes, bodies if they were kept). */
+    val method: String = "", val url: String = "", val status: Int = 0, val raw: String = ""
 )
 
 object FwLog {
@@ -127,6 +130,50 @@ object FwLog {
             .put("verdict", if (blocked) "deny" else "allow").put("by", if (blocked) "rule" else if (rcode == 0) "dns" else "dns rcode $rcode")
             .toString()
         write(scope, line)
+    }
+
+    private const val BODY_KEEP = 64 * 1024
+
+    /** A body for the log: text if it is text, else base64 ("b64:..."); only the first 64 KiB. */
+    private fun bodyField(b: ByteArray, partial: Boolean): String {
+        val n = minOf(b.size, BODY_KEEP)
+        val head = b.copyOf(n)
+        val text = try {
+            val dec = Charsets.UTF_8.newDecoder()
+            dec.decode(java.nio.ByteBuffer.wrap(head)).toString()
+        } catch (e: Exception) { null }
+        val tail = if (b.size > n || partial) "\n[... cut]" else ""
+        return if (text != null && text.none { it < ' ' && it != '\n' && it != '\r' && it != '\t' }) text + tail
+        else "b64:" + android.util.Base64.encodeToString(head, android.util.Base64.NO_WRAP) + (if (tail.isEmpty()) "" else " [cut]")
+    }
+
+    /** One HTTP exchange that went through the inspection proxy. */
+    fun recordHttp(scope: String, x: io.github.stringmanolo.KyaniteAndroid.net.HttpExchange, error: String?) {
+        if (!Cfg.fwLog) return
+        val j = JSONObject()
+            .put("t", x.startedAt).put("op", "http").put("pid", x.conn.pid).put("exe", x.conn.exe).put("cmd", x.conn.cmd)
+            .put("fam", 0).put("ip", x.conn.ip).put("port", x.conn.port).put("host", x.conn.host)
+            .put("verdict", if (x.blocked) "deny" else "allow").put("by", if (x.blocked) "rule: ${x.blockReason}" else "mitm")
+            .put("method", x.method).put("url", x.url()).put("status", if (x.blocked) x.blockStatus else x.status).put("tls", x.conn.tls)
+            .put("reqHeaders", x.headerLines(true).joinToString("\n")).put("respHeaders", x.headerLines(false).joinToString("\n"))
+            .put("reqBytes", x.reqBody.size).put("respBytes", x.respBody.size)
+        if (x.notes.isNotEmpty()) j.put("notes", JSONArray(x.notes))
+        if (error != null) j.put("error", error)
+        if (Cfg.fwMitmLogBodies) {
+            if (x.reqBody.isNotEmpty()) j.put("reqBody", bodyField(x.reqBody, x.reqBodyPartial)).put("reqEnc", x.reqEncoding)
+            if (x.respBody.isNotEmpty()) j.put("respBody", bodyField(x.respBody, x.respBodyPartial)).put("respEnc", x.respEncoding)
+        }
+        write(scope, j.toString())
+    }
+
+    /** Something the inspection could not do (a program that does not trust the CA, a bad server certificate...). */
+    fun recordNote(scope: String, c: io.github.stringmanolo.KyaniteAndroid.net.ConnInfo, message: String) {
+        if (!Cfg.fwLog) return
+        val j = JSONObject()
+            .put("t", System.currentTimeMillis()).put("op", "note").put("pid", c.pid).put("exe", c.exe).put("cmd", message.take(500))
+            .put("fam", 0).put("ip", c.ip).put("port", c.port).put("host", c.host)
+            .put("verdict", "deny").put("by", "mitm")
+        write(scope, j.toString())
     }
 
     private fun write(scope: String, line: String) {
@@ -264,7 +311,7 @@ object FwLog {
         FwEntry(
             j.getLong("t"), j.optString("op"), j.optInt("pid"), j.optString("exe"), j.optString("cmd"),
             j.optInt("fam"), j.optString("ip"), j.optInt("port"), j.optString("verdict") == "allow", j.optString("by"),
-            j.optString("host")
+            j.optString("host"), j.optString("method"), j.optString("url"), j.optInt("status"), line
         )
     } catch (e: Exception) { null }
 
@@ -275,6 +322,8 @@ object FwLog {
     fun text(e: FwEntry): String {
         val verdict = if (e.allow) "ALLOW" else "DENY "
         if (e.op == "dns") return "${fmtTime(e.t)}  $verdict  dns ${e.host} -> ${e.ip.ifEmpty { "-" }}  (${e.by})"
+        if (e.op == "http") return "${fmtTime(e.t)}  $verdict  ${e.exe.substringAfterLast('/').ifEmpty { "?" }}  ${e.method} ${e.url} -> ${e.status}  (${e.by})"
+        if (e.op == "note") return "${fmtTime(e.t)}  note  ${e.host}: ${e.cmd}"
         val name = if (e.host.isNotEmpty()) " [${e.host}]" else ""
         return "${fmtTime(e.t)}  $verdict  ${e.exe.substringAfterLast('/').ifEmpty { "?" }} -> ${e.ip}:${e.port}$name  (${e.op}, ${e.by}, pid ${e.pid})"
     }

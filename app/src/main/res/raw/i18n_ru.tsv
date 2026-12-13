@@ -523,3 +523,55 @@ Change the DNS port	Изменить DNS-порт
 DNS port	DNS-порт
 1024-65535	1024-65535
 Choose a port between 1024 and 65535.	Выберите порт от 1024 до 65535.
+Inspection port %d was busy: using %d instead.	Порт проверки %d был занят: используется %d.
+This proot is too old to redirect connections: update proot-firewall. HTTP and HTTPS are not inspected until then.	Этот proot слишком старый для перенаправления соединений: обновите proot-firewall. До этого HTTP и HTTPS не проверяются.
+Traffic inspection (HTTP and HTTPS)	Проверка трафика (HTTP и HTTPS)
+Inspect HTTP and HTTPS traffic	Проверять трафик HTTP и HTTPS
+Needs the firewall on. Connections to the chosen ports go through a proxy inside Kyanite that opens HTTPS with a certificate of its own, so the traffic can be read, logged, changed or blocked by content rules. Programs have to trust the Kyanite CA: for the session it is added to the certificate bundle they read (nothing is written into the system), which covers curl, wget, git, apt, pip and Node. It does NOT cover programs with their own list of certificates (Go, Java, Firefox), nor those that pin a certificate: those will refuse the connection. Applies from the next session start.	Нужен включённый брандмауэр. Соединения с выбранными портами идут через прокси внутри Kyanite, который открывает HTTPS со своим сертификатом, поэтому трафик можно читать, записывать в журнал, менять и блокировать правилами содержимого. Программы должны доверять CA Kyanite: на время сессии она добавляется в пакет сертификатов, который они читают (в систему ничего не записывается), что покрывает curl, wget, git, apt, pip и Node. НЕ покрываются программы со своим списком сертификатов (Go, Java, Firefox) и те, что закрепляют сертификат: они отвергнут соединение. Действует со следующего запуска сессии.
+✗ Inspection needs "Ask before every network connection" (the first box of this screen).	✗ Для проверки нужно «Спрашивать перед каждым сетевым соединением» (первая галочка этого экрана).
+Ports inspected: %s   ·   proxy port: %d	Проверяемые порты: %s   ·   порт прокси: %d
+Change the ports to inspect	Изменить проверяемые порты
+Ports to inspect	Проверяемые порты
+Use ports like 80,443 or 8000-9000.	Используйте порты вида 80,443 или 8000-9000.
+Change the proxy port	Изменить порт прокси
+Proxy port	Порт прокси
+Show bodies decompressed (gzip, deflate, br, zstd)	Показывать тела распакованными (gzip, deflate, br, zstd)
+Keep the start of the bodies in the log	Сохранять начало тел в журнале
+Bodies in the log can contain passwords and personal data. They are encrypted like the rest of the log if "Encrypt the logs" is on. With decompression off, bodies are logged as they travel.	Тела в журнале могут содержать пароли и личные данные. Они шифруются, как и весь журнал, если включено «Шифровать журналы». При выключенной распаковке тела записываются как передаются.
+Block QUIC (UDP 443) so programs use TCP	Блокировать QUIC (UDP 443), чтобы программы использовали TCP
+CA fingerprint (SHA-256): %s	Отпечаток CA (SHA-256): %s
+Export the CA certificate	Экспортировать сертификат CA
+Create a new CA	Создать новую CA
+The current CA stops being used and a new one is made. Programs that had the old one saved (an exported copy) will refuse the inspection until they get the new one.	Текущая CA перестанет использоваться, будет создана новая. Программы, у которых сохранена старая (экспортированная копия), будут отвергать проверку, пока не получат новую.
+Create	Создать
+Content rules…	Правила содержимого…
+Content rules	Правила содержимого
+%d rule(s) · they run in this order, on traffic that goes through the inspection	Правил: %d · выполняются в этом порядке для трафика, проходящего проверку
+No rules yet. Example: block anything that contains an AWS key, with the pattern AKIA[0-9A-Z]{16}.	Правил пока нет. Пример: блокировать всё, что содержит ключ AWS, по шаблону AKIA[0-9A-Z]{16}.
+Regular expression	Регулярное выражение
+e.g. AWS keys	напр. ключи AWS
+Replace with (for Replace; $1 = group 1)	Заменить на (для «Заменить»; $1 = группа 1)
+text	текст
+Look in	Искать в
+requests	запросах
+responses	ответах
+url	url
+headers	заголовках
+body	теле
+ignore case	без учёта регистра
+any body	любое тело
+(also binary)	(и двоичное)
+Only for these domains	Только для этих доменов
+*.example.com, empty = any	*.example.com, пусто = любой
+Only for this program	Только для этой программы
+curl, empty = any	curl, пусто = любая
+A rule that blocks or replaces holds the whole body until it is checked (up to 8 MB; bigger ones pass untouched). A very slow expression is cut off after 0.2 s and skipped.	Правило, которое блокирует или заменяет, удерживает тело целиком до проверки (до 8 МБ; большие проходят без изменений). Очень медленное выражение прерывается через 0,2 с и пропускается.
+New content rule	Новое правило содержимого
+Edit content rule	Изменить правило содержимого
+Write a regular expression.	Напишите регулярное выражение.
+Invalid expression: %s	Неверное выражение: %s
+Choose requests, responses or both.	Выберите запросы, ответы или оба.
+Choose where to look: url, headers or body.	Выберите, где искать: url, заголовки или тело.
+Note	Заметить
+Block	Блокировать
+Replace	Заменить

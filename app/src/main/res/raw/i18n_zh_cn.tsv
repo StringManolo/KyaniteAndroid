@@ -523,3 +523,55 @@ Change the DNS port	更改 DNS 端口
 DNS port	DNS 端口
 1024-65535	1024-65535
 Choose a port between 1024 and 65535.	请选择 1024 到 65535 之间的端口。
+Inspection port %d was busy: using %d instead.	检查端口 %d 已被占用：改用 %d。
+This proot is too old to redirect connections: update proot-firewall. HTTP and HTTPS are not inspected until then.	此 proot 版本过旧，无法重定向连接：请更新 proot-firewall。在此之前不会检查 HTTP 和 HTTPS。
+Traffic inspection (HTTP and HTTPS)	流量检查（HTTP 和 HTTPS）
+Inspect HTTP and HTTPS traffic	检查 HTTP 和 HTTPS 流量
+Needs the firewall on. Connections to the chosen ports go through a proxy inside Kyanite that opens HTTPS with a certificate of its own, so the traffic can be read, logged, changed or blocked by content rules. Programs have to trust the Kyanite CA: for the session it is added to the certificate bundle they read (nothing is written into the system), which covers curl, wget, git, apt, pip and Node. It does NOT cover programs with their own list of certificates (Go, Java, Firefox), nor those that pin a certificate: those will refuse the connection. Applies from the next session start.	需要开启防火墙。到所选端口的连接会经过 Kyanite 内的代理，它用自己的证书打开 HTTPS，因此流量可以被读取、记录、修改，或被内容规则拦截。程序必须信任 Kyanite 的 CA：会话期间它会被加入程序读取的证书包（不会向系统写入任何内容），这涵盖 curl、wget、git、apt、pip 和 Node。不涵盖有自己证书列表的程序（Go、Java、Firefox），也不涵盖固定证书的程序：它们会拒绝连接。下次启动会话时生效。
+✗ Inspection needs "Ask before every network connection" (the first box of this screen).	✗ 检查需要开启“每次网络连接前询问”（本页第一个选项）。
+Ports inspected: %s   ·   proxy port: %d	检查的端口：%s   ·   代理端口：%d
+Change the ports to inspect	更改要检查的端口
+Ports to inspect	要检查的端口
+Use ports like 80,443 or 8000-9000.	请使用类似 80,443 或 8000-9000 的端口。
+Change the proxy port	更改代理端口
+Proxy port	代理端口
+Show bodies decompressed (gzip, deflate, br, zstd)	显示解压后的内容（gzip、deflate、br、zstd）
+Keep the start of the bodies in the log	在日志中保留内容的开头部分
+Bodies in the log can contain passwords and personal data. They are encrypted like the rest of the log if "Encrypt the logs" is on. With decompression off, bodies are logged as they travel.	日志中的内容可能包含密码和个人数据。若开启了“加密日志”，它们会和其余日志一样被加密。关闭解压时，内容按传输时的原样记录。
+Block QUIC (UDP 443) so programs use TCP	拦截 QUIC（UDP 443），让程序改用 TCP
+CA fingerprint (SHA-256): %s	CA 指纹（SHA-256）：%s
+Export the CA certificate	导出 CA 证书
+Create a new CA	创建新的 CA
+The current CA stops being used and a new one is made. Programs that had the old one saved (an exported copy) will refuse the inspection until they get the new one.	当前 CA 将停止使用并生成新的。保存了旧 CA 的程序（导出的副本）会拒绝检查，直到获得新的。
+Create	创建
+Content rules…	内容规则…
+Content rules	内容规则
+%d rule(s) · they run in this order, on traffic that goes through the inspection	%d 条规则 · 按此顺序对经过检查的流量运行
+No rules yet. Example: block anything that contains an AWS key, with the pattern AKIA[0-9A-Z]{16}.	还没有规则。例如：拦截包含 AWS 密钥的任何内容，模式为 AKIA[0-9A-Z]{16}。
+Regular expression	正则表达式
+e.g. AWS keys	例如：AWS 密钥
+Replace with (for Replace; $1 = group 1)	替换为（用于“替换”；$1 = 第 1 组）
+text	文本
+Look in	查找范围
+requests	请求
+responses	响应
+url	url
+headers	头部
+body	正文
+ignore case	忽略大小写
+any body	任意正文
+(also binary)	（包括二进制）
+Only for these domains	仅限这些域名
+*.example.com, empty = any	*.example.com，留空 = 任意
+Only for this program	仅限此程序
+curl, empty = any	curl，留空 = 任意
+A rule that blocks or replaces holds the whole body until it is checked (up to 8 MB; bigger ones pass untouched). A very slow expression is cut off after 0.2 s and skipped.	拦截或替换的规则会先完整保留正文再检查（最大 8 MB；更大的原样通过）。过慢的表达式会在 0.2 秒后被中断并跳过。
+New content rule	新建内容规则
+Edit content rule	编辑内容规则
+Write a regular expression.	请填写正则表达式。
+Invalid expression: %s	表达式无效：%s
+Choose requests, responses or both.	请选择请求、响应或两者。
+Choose where to look: url, headers or body.	请选择查找范围：url、头部或正文。
+Note	提示
+Block	拦截
+Replace	替换

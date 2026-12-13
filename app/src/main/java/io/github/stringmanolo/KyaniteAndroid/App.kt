@@ -53,6 +53,12 @@ object Cfg {
     var fwDnsLog by BoolP("fw_dns_log", true)               // ...and the name lookups go to the log (when the log is on)
     var fwDnsPort by IntP("fw_dns_port", 3053)              // where the local DNS listens (127.0.0.1, UDP and TCP)
     var fwDnsUpstream by StrP("fw_dns_upstream", "")        // "" = the DNS servers of the current network
+    var fwMitm by BoolP("fw_mitm", false)                   // inspect HTTP and HTTPS (needs the firewall)
+    var fwMitmPorts by StrP("fw_mitm_ports", "80,443")      // destination ports sent through the inspection proxy
+    var fwMitmPort by IntP("fw_mitm_port", 3080)            // where the proxy listens (127.0.0.0/8, TCP)
+    var fwMitmDecompress by BoolP("fw_mitm_decompress", true)   // show bodies decompressed (gzip, deflate, br, zstd)
+    var fwMitmLogBodies by BoolP("fw_mitm_log_bodies", false)   // keep (the start of) the bodies in the log
+    var fwMitmBlockQuic by BoolP("fw_mitm_block_quic", true)    // refuse UDP to port 443 so programs fall back to TCP
     var fwNotify by BoolP("fw_notify", false)               // notifications for the questions (the window is always used when it can be)
     var fwCli by BoolP("fw_cli", false)                     // the "kyanite-firewall" command inside the environments
     var fwCliWrite by BoolP("fw_cli_write", false)          // ...may it change rules, or only read?

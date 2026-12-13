@@ -35,7 +35,8 @@ object FwPaths {
     fun scopeDir(scope: String) = File(File(App.instance.filesDir, "fw"), safe(scope))
 }
 
-class FwSockets(val fw: String?, val ctl: String?)
+/** What a session needs from the firewall: the sockets of the engine and of the command, and the CA files for inspection. */
+class FwSockets(val fw: String?, val ctl: String?, val caBundle: String? = null, val caPem: String? = null)
 
 /** Owns the listeners of the running session: proot's connection questions and (optionally) the command's socket. */
 object Firewall {
@@ -48,27 +49,38 @@ object Firewall {
     @Volatile private var engine: FirewallEngine? = null
     @Volatile private var ctl: FirewallCtl? = null
     @Volatile private var dns: FirewallDns? = null
+    @Volatile private var mitm: FirewallMitm? = null
     @Volatile private var prompter: FirewallPrompter? = null
+
+    /** The content rules were edited: the running session uses the new ones. */
+    fun reloadContentRules() { mitm?.reloadRules() }
 
     /** One prompter for everything that needs to ask the user, so questions never overlap. */
     @Synchronized fun prompter(ctx: Context): FirewallPrompter =
         prompter ?: FirewallPrompter(ctx.applicationContext).also { prompter = it }
 
     /** Starts what the settings ask for for [scope] (replacing the previous ones) and returns the unix socket paths. */
-    @Synchronized fun start(ctx: Context, scope: String): FwSockets {
+    @Synchronized fun start(ctx: Context, scope: String, rootDir: java.io.File? = null): FwSockets {
         stop()
         notice = null
         val app = ctx.applicationContext
         var fw: String? = null
         var cs: String? = null
+        var ca: Pair<java.io.File, java.io.File>? = null
         try {
             if (Cfg.fwEnabled) {
+                if (Cfg.fwMitm) {
+                    val m = FirewallMitm(app, scope)
+                    m.start()
+                    mitm = m
+                    if (rootDir != null) ca = FwCa.guestFiles(app, rootDir)
+                }
                 if (Cfg.fwDns) {
                     val d = FirewallDns(app, scope)
                     d.start()
                     dns = d
                 }
-                val e = FirewallEngine(app, scope, dns)
+                val e = FirewallEngine(app, scope, dns, mitm)
                 e.start()
                 engine = e
                 fw = e.socketPath
@@ -83,13 +95,14 @@ object Firewall {
             stop()   // do not leave listeners or the prompter's receiver behind
             throw t
         }
-        return FwSockets(fw, cs)
+        return FwSockets(fw, cs, ca?.first?.absolutePath, ca?.second?.absolutePath)
     }
 
     @Synchronized fun stop() {
         engine?.stop(); engine = null
         ctl?.stop(); ctl = null
         dns?.stop(); dns = null
+        mitm?.stop(); mitm = null
         prompter?.shutdown(); prompter = null
     }
 }
@@ -97,7 +110,10 @@ object Firewall {
 /** What to do with one request: allow, deny, or allow but connect somewhere else (the local DNS, later a proxy). */
 class FwDecision(val verdict: FwVerdict, val redirectIp: String? = null, val redirectPort: Int = 0)
 
-class FirewallEngine(private val ctx: Context, private val scope: String, private val dns: FirewallDns? = null) {
+class FirewallEngine(
+    private val ctx: Context, private val scope: String,
+    private val dns: FirewallDns? = null, private val mitm: FirewallMitm? = null
+) {
     val socketPath: String = File(Paths.tmpDir(ctx).apply { mkdirs() }, "fw.sock").absolutePath
 
     private val promptLock = Any()
@@ -220,6 +236,16 @@ class FirewallEngine(private val ctx: Context, private val scope: String, privat
             if (redirects) return FwDecision(verdict, "127.0.0.1", dns.port)
             // the lookup is allowed as it is (so names keep resolving), but it cannot be sent to the local DNS
             Firewall.notice = L.t("This proot is too old to redirect name lookups: update proot-firewall (v0.0.3 or newer). Domains are not shown until then.")
+        }
+        // HTTP and HTTPS go through the inspection proxy (TCP only: UDP to these ports is QUIC, which cannot be inspected)
+        if (verdict == FwVerdict.ALLOW && mitm != null && !lookup && !isLoopback(req.ip) && FwMatch.ports(Cfg.fwMitmPorts, req.port)) {
+            if (req.op == "connect") {
+                if (redirects) return FwDecision(verdict, mitm.aliasFor(req), mitm.port)
+                Firewall.notice = L.t("This proot is too old to redirect connections: update proot-firewall. HTTP and HTTPS are not inspected until then.")
+            } else if (Cfg.fwMitmBlockQuic && req.port == 443) {
+                FwLog.record(scope, req, FwVerdict.DENY, "quic")
+                return FwDecision(FwVerdict.DENY)     // the program falls back to TCP, which can be inspected
+            }
         }
         return FwDecision(verdict)
     }

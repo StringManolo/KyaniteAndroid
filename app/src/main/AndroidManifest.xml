@@ -46,6 +46,11 @@
       android:windowSoftInputMode="adjustResize" />
 
     <activity
+      android:name=".FirewallContentRulesActivity"
+      android:exported="false"
+      android:windowSoftInputMode="adjustResize" />
+
+    <activity
       android:name=".FirewallLogActivity"
       android:exported="false" />
 

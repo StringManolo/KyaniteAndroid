@@ -19,6 +19,7 @@ import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.ScrollView
 import android.widget.TextView
 
 /** The connection log of one environment: filter by verdict or text, details per entry, make a rule from an entry, export. */
@@ -164,7 +165,7 @@ class FirewallLogActivity : Activity() {
 
             val col = LinearLayout(this@FirewallLogActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(9), dp(12), dp(9)) }
             val verdict = if (e.allow) "ALLOW" else "DENY "
-            val who = if (e.op == "dns") "DNS" else e.exe.substringAfterLast('/').ifEmpty { "?" }
+            val who = if (e.op == "dns") "DNS" else if (e.op == "note") "INSPECTION" else e.exe.substringAfterLast('/').ifEmpty { "?" }
             val l1 = SpannableStringBuilder(verdict + "  " + who)
             l1.setSpan(ForegroundColorSpan(color), 0, verdict.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             l1.setSpan(StyleSpan(android.graphics.Typeface.BOLD), 0, l1.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -172,6 +173,11 @@ class FirewallLogActivity : Activity() {
             val svc = serviceName(e.port)
             if (e.op == "dns") {
                 col.addView(FwUi.mono(this@FirewallLogActivity, "${e.host}  →  ${e.ip.ifEmpty { "-" }}", 12f, FwUi.TEXT))
+            } else if (e.op == "http") {
+                col.addView(FwUi.mono(this@FirewallLogActivity, "${e.method} ${e.url}", 12f, FwUi.TEXT))
+                col.addView(FwUi.mono(this@FirewallLogActivity, "→ ${e.status}", 12f, if (e.status in 200..399) FwUi.OK else FwUi.WARN))
+            } else if (e.op == "note") {
+                col.addView(FwUi.mono(this@FirewallLogActivity, e.cmd, 12f, FwUi.WARN))
             } else {
                 col.addView(FwUi.mono(this@FirewallLogActivity, "→ ${e.ip} : ${e.port}" + if (svc.isNotEmpty()) "  ($svc)" else "", 12f, FwUi.TEXT))
                 if (e.host.isNotEmpty()) col.addView(FwUi.mono(this@FirewallLogActivity, e.host, 12f, FwUi.ACCENT))
@@ -188,7 +194,33 @@ class FirewallLogActivity : Activity() {
 
     // ------------------------------------------------------------------ detail, rule, export
 
+    /** A whole HTTP exchange as text: what was asked, what was answered, what the rules did, and the bodies if they were kept. */
+    private fun httpDetails(e: FwEntry): String {
+        val j = try { org.json.JSONObject(e.raw) } catch (x: Exception) { return e.raw }
+        val sb = StringBuilder()
+        sb.append(FwLog.fmtTime(e.t, true)).append("  ").append(if (e.allow) "ALLOW" else "DENY").append("  (").append(e.by).append(")\n")
+        sb.append(e.exe).append("  pid ").append(e.pid).append("\n\n")
+        sb.append(e.method).append(' ').append(e.url).append("\n→ ").append(e.status).append("\n")
+        j.optJSONArray("notes")?.let { a -> for (i in 0 until a.length()) sb.append("• ").append(a.getString(i)).append('\n') }
+        if (j.has("error")) sb.append("error: ").append(j.getString("error")).append('\n')
+        sb.append("\n--- request headers\n").append(j.optString("reqHeaders"))
+        if (j.has("reqBody")) sb.append("\n--- request body").append(if (j.optString("reqEnc").isNotEmpty()) " (was ${j.optString("reqEnc")})" else "").append('\n').append(j.optString("reqBody")).append('\n')
+        sb.append("\n--- response headers\n").append(j.optString("respHeaders"))
+        if (j.has("respBody")) sb.append("\n--- response body").append(if (j.optString("respEnc").isNotEmpty()) " (was ${j.optString("respEnc")})" else "").append('\n').append(j.optString("respBody")).append('\n')
+        return sb.toString()
+    }
+
     private fun details(e: FwEntry) {
+        if (e.op == "http") {
+            val tv = TextView(this).apply {
+                text = httpDetails(e)
+                typeface = android.graphics.Typeface.MONOSPACE; textSize = 11f; setTextColor(FwUi.TEXT)
+                setTextIsSelectable(true); setPadding(dp(16), dp(12), dp(16), dp(4))
+            }
+            AlertDialog.Builder(this).setTitle("${e.method} ${e.host}").setView(ScrollView(this).apply { addView(tv) })
+                .setNeutralButton(L.t("Close"), null).show()
+            return
+        }
         val body = TextView(this).apply {
             text = L.t("time") + "     " + FwLog.fmtTime(e.t, true) + "\n" +
                 L.t("verdict") + "  " + (if (e.allow) "ALLOW" else "DENY") + "  (" + e.by + ")\n" +

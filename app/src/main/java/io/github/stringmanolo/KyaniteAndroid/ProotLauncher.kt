@@ -16,7 +16,7 @@ object ProotLauncher {
         fwScope: String? = null
     ): TerminalSession {
         // Firewall: if it cannot be set up the session does not start (fail closed), it never runs unprotected.
-        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli)) Firewall.start(ctx, fwScope) else null
+        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli)) Firewall.start(ctx, fwScope, rootDir) else null
         val lib = Paths.nativeLibDir(ctx)
         val root = rootDir.absolutePath
         val tmp = Paths.tmpDir(ctx).apply { mkdirs() }
@@ -40,6 +40,17 @@ object ProotLauncher {
                 args += listOf("-b", "${fw.ctl}:/run/kyanite-firewall.sock", "-b", "${client.absolutePath}:/usr/local/bin/kyanite-firewall")
             }
         }
+        // HTTPS inspection: the programs must trust the Kyanite CA, so the certificate bundle they read is replaced (bound, not
+        // written) by a copy that includes it. Only for sessions started with inspection on.
+        val mitmEnv = ArrayList<String>()
+        if (fw?.caBundle != null && fw.caPem != null) {
+            args += listOf("-b", "${fw.caBundle}:/etc/ssl/certs/ca-certificates.crt", "-b", "${fw.caPem}:/etc/ssl/certs/kyanite-firewall-ca.pem")
+            if (File(root, "etc/ssl/cert.pem").isFile) args += listOf("-b", "${fw.caBundle}:/etc/ssl/cert.pem")
+            if (File(root, "etc/pki/tls/certs/ca-bundle.crt").isFile) args += listOf("-b", "${fw.caBundle}:/etc/pki/tls/certs/ca-bundle.crt")
+            val bundle = "/etc/ssl/certs/ca-certificates.crt"
+            for (v in listOf("SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "PIP_CERT", "GIT_SSL_CAINFO", "AWS_CA_BUNDLE")) mitmEnv += "$v=$bundle"
+            mitmEnv += "NODE_EXTRA_CA_CERTS=/etc/ssl/certs/kyanite-firewall-ca.pem"
+        }
         for ((name, f) in fakeProc(ctx)) args += listOf("-b", "${f.absolutePath}:/proc/$name")
         for ((host, guest) in extraBinds) args += listOf("-b", "$host:$guest")
         // shared storage is opt-in (Settings > Environment) and needs the Android permission, like termux-setup-storage
@@ -57,6 +68,7 @@ object ProotLauncher {
             "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
             "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=C.UTF-8",
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            *mitmEnv.toTypedArray(),
             if (hasBash) "/bin/bash" else "/bin/sh", if (hasBash) "--login" else "-l"
         )
 

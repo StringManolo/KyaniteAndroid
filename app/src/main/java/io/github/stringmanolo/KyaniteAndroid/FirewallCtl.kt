@@ -6,6 +6,7 @@ import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.system.Os
 import android.util.Log
+import io.github.stringmanolo.KyaniteAndroid.net.ContentRules
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -179,6 +180,7 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
             "group" -> group(rest, io)
             "log" -> log(rest, io)
             "hosts" -> hosts(rest, io)
+            "content" -> content(rest, io)
             else -> { io.warn("unknown command: $cmd\nTry: kyanite-firewall help\n"); 2 }
         }
     }
@@ -205,12 +207,79 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
         sb.append("no rule     : ").append(Cfg.fwDefault).append('\n')
         sb.append("local       : ").append(if (Cfg.fwLoopback) "allowed without asking" else "asked like the rest").append('\n')
         sb.append("names       : ").append(if (!Cfg.fwDns) "off (Resolve names)" else if (Firewall.dnsPort() > 0) "local DNS on 127.0.0.1:${Firewall.dnsPort()} (UDP and TCP)" else "on, starts with the next session").append('\n')
+        sb.append("inspection  : ").append(if (Cfg.fwMitm) "HTTP/HTTPS on ports ${Cfg.fwMitmPorts}, ${FwContentRules.list(scope).size} content rule(s)" else "off").append('\n')
         sb.append("rules       : ").append(FwRules.count(scope)).append('\n')
         sb.append("log         : ").append(if (Cfg.fwLog) "on" else "off")
             .append(if (Cfg.fwLog && Cfg.fwLogEncrypt) " (encrypted)" else "").append('\n')
         sb.append("changes     : ").append(if (Cfg.fwCliWrite) (if (Cfg.fwCliConfirm) "allowed, each one confirmed" else "allowed") else "read-only").append('\n')
         io.say(sb.toString())
         return 0
+    }
+
+    /** Rules about the content of HTTP traffic (regular expressions): list, add, remove, switch, move. */
+    private fun content(args: List<String>, io: Io): Int {
+        val sub = args.firstOrNull() ?: "list"
+        val rest = if (args.isEmpty()) args else args.drop(1)
+        val usage = "usage: content [list] | add --regex R [options] | rm ID | enable ID | disable ID | move ID up|down\n"
+        when (sub) {
+            "list" -> {
+                val sb = StringBuilder()
+                for (r in FwContentRules.list(scope)) {
+                    val a = when (r.action) { ContentRules.BLOCK -> "BLOCK"; ContentRules.REPLACE -> "REPLACE"; else -> "NOTE" }
+                    sb.append(String.format("%-6s %-3s %-7s /%s/", r.id, if (r.enabled) "on" else "off", a, r.pattern))
+                    if (r.action == ContentRules.REPLACE) sb.append(" -> ").append(r.replacement)
+                    sb.append("   [").append(r.summary()).append("]")
+                    if (r.title.isNotEmpty()) sb.append("   # ").append(r.title)
+                    sb.append('\n')
+                }
+                io.say(sb.toString())
+                return 0
+            }
+            "add" -> {
+                val o = Opts(rest, setOf("case-sensitive", "any-type"), setOf("regex", "action", "replace", "target", "direction", "host", "program", "title"))
+                if (o.error != null) { io.warn(o.error + "\n"); return 2 }
+                val pat = o.v["regex"] ?: run { io.warn("--regex is required\n"); return 2 }
+                val action = when (o.v["action"] ?: "note") {
+                    "note" -> ContentRules.NOTE; "block" -> ContentRules.BLOCK; "replace" -> ContentRules.REPLACE
+                    else -> { io.warn("--action is note, block or replace\n"); return 2 }
+                }
+                var target = 0
+                for (t in (o.v["target"] ?: "body").split(',')) when (t.trim()) {
+                    "url" -> target = target or ContentRules.URL
+                    "headers" -> target = target or ContentRules.HEADERS
+                    "body" -> target = target or ContentRules.BODY
+                    else -> { io.warn("--target is a list of url, headers, body\n"); return 2 }
+                }
+                val dir = o.v["direction"] ?: "request"
+                if (dir !in listOf("request", "response", "both")) { io.warn("--direction is request, response or both\n"); return 2 }
+                val ignoreCase = "case-sensitive" !in o.f
+                val err = FwContentRules.check(pat, ignoreCase)
+                if (err != null) { io.warn("invalid regular expression: $err\n"); return 2 }
+                val rule = FwContentRule("", o.v["title"] ?: "", true, dir != "response", dir != "request", target, pat, ignoreCase, action,
+                    o.v["replace"] ?: "", o.v["host"] ?: "", o.v["program"] ?: "", "any-type" in o.f)
+                if (!mayChange(io, "add a content rule: /$pat/ (${rule.summary()})", listOf("action: " + (o.v["action"] ?: "note")))) return 4
+                // a rule with a title replaces the one with the same title, so a script can run twice
+                val same = if (rule.title.isNotEmpty()) FwContentRules.list(scope).firstOrNull { it.title == rule.title } else null
+                val saved = if (same != null) { FwContentRules.update(scope, rule.copy(id = same.id)); same } else FwContentRules.add(scope, rule)
+                io.say(saved.id + "\n")
+                return 0
+            }
+            "rm", "enable", "disable" -> {
+                if (rest.size != 1) { io.warn(usage); return 2 }
+                val r = FwContentRules.list(scope).firstOrNull { it.id == rest[0] } ?: return notFound(io, rest[0])
+                if (!mayChange(io, "$sub content rule ${r.id}", listOf("/${r.pattern}/"))) return 4
+                if (sub == "rm") FwContentRules.remove(scope, r.id) else FwContentRules.update(scope, r.copy(enabled = sub == "enable"))
+                return 0
+            }
+            "move" -> {
+                if (rest.size != 2 || rest[1] !in listOf("up", "down")) { io.warn(usage); return 2 }
+                val r = FwContentRules.list(scope).firstOrNull { it.id == rest[0] } ?: return notFound(io, rest[0])
+                if (!mayChange(io, "move content rule ${r.id} ${rest[1]}", listOf("/${r.pattern}/"))) return 4
+                FwContentRules.move(scope, r.id, if (rest[1] == "up") -1 else 1)
+                return 0
+            }
+            else -> { io.warn(usage); return 2 }
+        }
     }
 
     /** The names the local DNS has seen for addresses: "hosts" lists them all, "hosts IP" the names of one address. */
@@ -376,6 +445,10 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
   group add|rm|rename|on|off ...  sections of the list
   log [--tail N] [--allow|--deny] [--json]    recent connections and name lookups;  log clear
   hosts [IP]                      names the local DNS has seen for addresses
+  content [list]                  rules about what travels inside HTTP/HTTPS (regular expressions), needs "Inspect HTTP and HTTPS"
+  content add --regex R [--action note|block|replace] [--replace TEXT] [--target url,headers,body]
+              [--direction request|response|both] [--host D] [--program P] [--title T] [--case-sensitive] [--any-type]
+  content rm|enable|disable ID | move ID up|down
 
 Changes need "Allow the command to change rules" in Kyanite > Settings > Firewall, and may ask the user to confirm each one.
 Exit status: 0 ok, 1 failed, 2 wrong usage, 3 command disabled, 4 changes not allowed, 5 reserved.

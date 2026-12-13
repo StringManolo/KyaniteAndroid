@@ -523,3 +523,55 @@ Change the DNS port	Cambiar el puerto DNS
 DNS port	Puerto DNS
 1024-65535	1024-65535
 Choose a port between 1024 and 65535.	Elige un puerto entre 1024 y 65535.
+Inspection port %d was busy: using %d instead.	El puerto de inspección %d estaba ocupado: se usa el %d.
+This proot is too old to redirect connections: update proot-firewall. HTTP and HTTPS are not inspected until then.	Este proot es demasiado antiguo para redirigir conexiones: actualiza proot-firewall. HTTP y HTTPS no se inspeccionan hasta entonces.
+Traffic inspection (HTTP and HTTPS)	Inspección del tráfico (HTTP y HTTPS)
+Inspect HTTP and HTTPS traffic	Inspeccionar el tráfico HTTP y HTTPS
+Needs the firewall on. Connections to the chosen ports go through a proxy inside Kyanite that opens HTTPS with a certificate of its own, so the traffic can be read, logged, changed or blocked by content rules. Programs have to trust the Kyanite CA: for the session it is added to the certificate bundle they read (nothing is written into the system), which covers curl, wget, git, apt, pip and Node. It does NOT cover programs with their own list of certificates (Go, Java, Firefox), nor those that pin a certificate: those will refuse the connection. Applies from the next session start.	Requiere el cortafuegos activado. Las conexiones a los puertos elegidos pasan por un proxy dentro de Kyanite que abre el HTTPS con un certificado propio, así el tráfico se puede leer, registrar, cambiar o bloquear con reglas de contenido. Los programas tienen que confiar en la CA de Kyanite: durante la sesión se añade al paquete de certificados que leen (no se escribe nada en el sistema), lo que cubre curl, wget, git, apt, pip y Node. NO cubre programas con su propia lista de certificados (Go, Java, Firefox) ni los que fijan un certificado: esos rechazarán la conexión. Se aplica desde el próximo inicio de sesión.
+✗ Inspection needs "Ask before every network connection" (the first box of this screen).	✗ La inspección requiere "Preguntar antes de cada conexión de red" (la primera casilla de esta pantalla).
+Ports inspected: %s   ·   proxy port: %d	Puertos inspeccionados: %s   ·   puerto del proxy: %d
+Change the ports to inspect	Cambiar los puertos a inspeccionar
+Ports to inspect	Puertos a inspeccionar
+Use ports like 80,443 or 8000-9000.	Usa puertos como 80,443 o 8000-9000.
+Change the proxy port	Cambiar el puerto del proxy
+Proxy port	Puerto del proxy
+Show bodies decompressed (gzip, deflate, br, zstd)	Mostrar los cuerpos descomprimidos (gzip, deflate, br, zstd)
+Keep the start of the bodies in the log	Guardar el principio de los cuerpos en el registro
+Bodies in the log can contain passwords and personal data. They are encrypted like the rest of the log if "Encrypt the logs" is on. With decompression off, bodies are logged as they travel.	Los cuerpos del registro pueden contener contraseñas y datos personales. Se cifran como el resto del registro si "Cifrar los registros" está activado. Con la descompresión desactivada, los cuerpos se registran tal como viajan.
+Block QUIC (UDP 443) so programs use TCP	Bloquear QUIC (UDP 443) para que los programas usen TCP
+CA fingerprint (SHA-256): %s	Huella de la CA (SHA-256): %s
+Export the CA certificate	Exportar el certificado de la CA
+Create a new CA	Crear una CA nueva
+The current CA stops being used and a new one is made. Programs that had the old one saved (an exported copy) will refuse the inspection until they get the new one.	La CA actual deja de usarse y se crea otra. Los programas que tuvieran la anterior guardada (una copia exportada) rechazarán la inspección hasta que reciban la nueva.
+Create	Crear
+Content rules…	Reglas de contenido…
+Content rules	Reglas de contenido
+%d rule(s) · they run in this order, on traffic that goes through the inspection	%d regla(s) · se ejecutan en este orden, sobre el tráfico que pasa por la inspección
+No rules yet. Example: block anything that contains an AWS key, with the pattern AKIA[0-9A-Z]{16}.	Aún no hay reglas. Ejemplo: bloquear todo lo que contenga una clave de AWS, con el patrón AKIA[0-9A-Z]{16}.
+Regular expression	Expresión regular
+e.g. AWS keys	p. ej. claves de AWS
+Replace with (for Replace; $1 = group 1)	Reemplazar por (para Reemplazar; $1 = grupo 1)
+text	texto
+Look in	Buscar en
+requests	peticiones
+responses	respuestas
+url	url
+headers	cabeceras
+body	cuerpo
+ignore case	ignorar mayúsculas
+any body	cualquier cuerpo
+(also binary)	(también binario)
+Only for these domains	Solo para estos dominios
+*.example.com, empty = any	*.example.com, vacío = cualquiera
+Only for this program	Solo para este programa
+curl, empty = any	curl, vacío = cualquiera
+A rule that blocks or replaces holds the whole body until it is checked (up to 8 MB; bigger ones pass untouched). A very slow expression is cut off after 0.2 s and skipped.	Una regla que bloquea o reemplaza retiene el cuerpo entero hasta comprobarlo (hasta 8 MB; los más grandes pasan sin tocar). Una expresión muy lenta se corta a los 0,2 s y se omite.
+New content rule	Nueva regla de contenido
+Edit content rule	Editar regla de contenido
+Write a regular expression.	Escribe una expresión regular.
+Invalid expression: %s	Expresión no válida: %s
+Choose requests, responses or both.	Elige peticiones, respuestas o ambas.
+Choose where to look: url, headers or body.	Elige dónde buscar: url, cabeceras o cuerpo.
+Note	Avisar
+Block	Bloquear
+Replace	Reemplazar

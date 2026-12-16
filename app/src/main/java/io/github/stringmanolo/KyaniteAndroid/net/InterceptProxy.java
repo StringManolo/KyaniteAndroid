@@ -10,9 +10,6 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.SocketAddress;
-import java.net.SocketException;
-import java.nio.channels.SocketChannel;
 import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.util.Collections;
@@ -162,25 +159,12 @@ public final class InterceptProxy {
                     return;
                 }
                 upstream = us;
-                // Wire may have read beyond the ClientHello. Replay the complete TLS
-                // prefix first, then continue reading from the original client socket.
                 byte[] rest = cw.buffered();
-                InputStream replayInput = new SequenceInputStream(
-                    new ByteArrayInputStream(rec),
-                    new SequenceInputStream(
-                        new ByteArrayInputStream(rest),
-                        client.getInputStream()
-                    )
-                );
-                Socket replaySocket = new ReplaySocket(client, replayInput);
+                InputStream consumed = rest.length == 0 ? new ByteArrayInputStream(rec)
+                    : new SequenceInputStream(new ByteArrayInputStream(rec), new ByteArrayInputStream(rest));
                 SSLSocket cs;
                 try {
-                    cs = (SSLSocket) serverContext(host).getSocketFactory().createSocket(
-                        replaySocket,
-                        client.getInetAddress().getHostAddress(),
-                        client.getPort(),
-                        true
-                    );
+                    cs = (SSLSocket) serverContext(host).getSocketFactory().createSocket(client, consumed, true); // error here
                     cs.setUseClientMode(false);
                     cs.startHandshake();
                 } catch (Exception e) {
@@ -666,169 +650,6 @@ public final class InterceptProxy {
     }
 
     // ------------------------------------------------------------------ helpers
-
-    /**
-     * Presents a socket whose input starts with bytes already consumed by Wire,
-     * then continues with the original socket's input stream. All socket state
-     * and output operations are delegated to the accepted client socket.
-     */
-    private static final class ReplaySocket extends Socket {
-        private final Socket delegate;
-        private final InputStream replayInput;
-
-        ReplaySocket(Socket delegate, InputStream replayInput) {
-            this.delegate = delegate;
-            this.replayInput = replayInput;
-        }
-
-        @Override public InputStream getInputStream() {
-            return replayInput;
-        }
-
-        @Override public OutputStream getOutputStream() throws IOException {
-            return delegate.getOutputStream();
-        }
-
-        @Override public InetAddress getInetAddress() {
-            return delegate.getInetAddress();
-        }
-
-        @Override public InetAddress getLocalAddress() {
-            return delegate.getLocalAddress();
-        }
-
-        @Override public int getPort() {
-            return delegate.getPort();
-        }
-
-        @Override public int getLocalPort() {
-            return delegate.getLocalPort();
-        }
-
-        @Override public SocketAddress getRemoteSocketAddress() {
-            return delegate.getRemoteSocketAddress();
-        }
-
-        @Override public SocketAddress getLocalSocketAddress() {
-            return delegate.getLocalSocketAddress();
-        }
-
-        @Override public SocketChannel getChannel() {
-            return delegate.getChannel();
-        }
-
-        @Override public boolean isConnected() {
-            return delegate.isConnected();
-        }
-
-        @Override public boolean isBound() {
-            return delegate.isBound();
-        }
-
-        @Override public boolean isClosed() {
-            return delegate.isClosed();
-        }
-
-        @Override public boolean isInputShutdown() {
-            return delegate.isInputShutdown();
-        }
-
-        @Override public boolean isOutputShutdown() {
-            return delegate.isOutputShutdown();
-        }
-
-        @Override public void setSoTimeout(int timeout) throws SocketException {
-            delegate.setSoTimeout(timeout);
-        }
-
-        @Override public int getSoTimeout() throws SocketException {
-            return delegate.getSoTimeout();
-        }
-
-        @Override public void setTcpNoDelay(boolean on) throws SocketException {
-            delegate.setTcpNoDelay(on);
-        }
-
-        @Override public boolean getTcpNoDelay() throws SocketException {
-            return delegate.getTcpNoDelay();
-        }
-
-        @Override public void setKeepAlive(boolean on) throws SocketException {
-            delegate.setKeepAlive(on);
-        }
-
-        @Override public boolean getKeepAlive() throws SocketException {
-            return delegate.getKeepAlive();
-        }
-
-        @Override public void setReuseAddress(boolean on) throws SocketException {
-            delegate.setReuseAddress(on);
-        }
-
-        @Override public boolean getReuseAddress() throws SocketException {
-            return delegate.getReuseAddress();
-        }
-
-        @Override public void setSoLinger(boolean on, int linger) throws SocketException {
-            delegate.setSoLinger(on, linger);
-        }
-
-        @Override public int getSoLinger() throws SocketException {
-            return delegate.getSoLinger();
-        }
-
-        @Override public void setSendBufferSize(int size) throws SocketException {
-            delegate.setSendBufferSize(size);
-        }
-
-        @Override public int getSendBufferSize() throws SocketException {
-            return delegate.getSendBufferSize();
-        }
-
-        @Override public void setReceiveBufferSize(int size) throws SocketException {
-            delegate.setReceiveBufferSize(size);
-        }
-
-        @Override public int getReceiveBufferSize() throws SocketException {
-            return delegate.getReceiveBufferSize();
-        }
-
-        @Override public void setTrafficClass(int tc) throws SocketException {
-            delegate.setTrafficClass(tc);
-        }
-
-        @Override public int getTrafficClass() throws SocketException {
-            return delegate.getTrafficClass();
-        }
-
-        @Override public void setOOBInline(boolean on) throws SocketException {
-            delegate.setOOBInline(on);
-        }
-
-        @Override public boolean getOOBInline() throws SocketException {
-            return delegate.getOOBInline();
-        }
-
-        @Override public void sendUrgentData(int data) throws IOException {
-            delegate.sendUrgentData(data);
-        }
-
-        @Override public void shutdownInput() throws IOException {
-            delegate.shutdownInput();
-        }
-
-        @Override public void shutdownOutput() throws IOException {
-            delegate.shutdownOutput();
-        }
-
-        @Override public void close() throws IOException {
-            delegate.close();
-        }
-
-        @Override public String toString() {
-            return delegate.toString();
-        }
-    }
 
     private static void closeQuietly(Socket s) {
         if (s != null) try { s.close(); } catch (IOException ignored) { }

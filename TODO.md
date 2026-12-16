@@ -40,4 +40,5 @@
 
 ### Extra
 - Check for new features that Termux is missing.
-- Focus nee features also on usefull stuff for devs
+- Focus new features also on usefull stuff for devs
+- Add AI to control the app. A panel to prompt it what to do. 

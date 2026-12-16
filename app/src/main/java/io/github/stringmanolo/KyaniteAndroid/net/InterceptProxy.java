@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -240,14 +241,47 @@ public final class InterceptProxy {
     }
 
     private Socket openRaw(Target t) throws IOException {
+        return openRaw(t, t.name);
+    }
+
+    /**
+     * Connects to where the program was going. If that is an IPv6 address and this network cannot reach it (no IPv6 at all is
+     * common), the program's own connect to us already succeeded, so it will never try IPv4 by itself: do it here, with the IPv4
+     * addresses of the first of [names] that resolves.
+     */
+    private Socket openRaw(Target t, String... names) throws IOException {
+        try {
+            return connect(t.ip, t.port);
+        } catch (IOException first) {
+            if (t.ip.indexOf(':') < 0) throw first;
+            IOException last = first;
+            for (String name : names) {
+                if (name == null || name.isEmpty() || name.equals(t.ip) || CertAuthority.ipBytes(name) != null) continue;
+                InetAddress[] all;
+                try { all = InetAddress.getAllByName(name); } catch (IOException e) { continue; }
+                for (InetAddress a : all) {
+                    if (!(a instanceof Inet4Address)) continue;
+                    try { return connect(a.getHostAddress(), t.port); } catch (IOException e) { last = e; }
+                }
+            }
+            throw last;
+        }
+    }
+
+    private Socket connect(String ip, int port) throws IOException {
         Socket s = new Socket();
-        s.connect(new InetSocketAddress(t.ip, t.port), opts.connectTimeoutMs);
-        s.setSoTimeout(opts.idleTimeoutMs);
-        return s;
+        try {
+            s.connect(new InetSocketAddress(ip, port), opts.connectTimeoutMs);
+            s.setSoTimeout(opts.idleTimeoutMs);
+            return s;
+        } catch (IOException e) {
+            closeQuietly(s);
+            throw e;
+        }
     }
 
     private SSLSocket openUpstreamTls(Target t, String host) throws IOException {
-        Socket raw = openRaw(t);
+        Socket raw = openRaw(t, host, t.name);
         try {
             SSLSocketFactory f = opts.upstreamFactory != null ? opts.upstreamFactory : (SSLSocketFactory) SSLSocketFactory.getDefault();
             SSLSocket s = (SSLSocket) f.createSocket(raw, host, t.port, true);
@@ -528,7 +562,11 @@ public final class InterceptProxy {
             rh.remove("Expect");
         }
         boolean clientKeep = !keepAliveHeader(rh).contains("close") && (!isHttp10(x.version) || keepAliveHeader(rh).contains("keep-alive"));
-        if (!upgrade && opts.decompress && hooks.wantReadableResponse(x)) rh.set("Accept-Encoding", Codec.acceptable());
+        if (!upgrade && opts.decompress && hooks.wantReadableResponse(x)) {
+            // only ever narrow what the program accepts: an answer in an encoding it did not ask for would reach it undecoded
+            String ae = Codec.negotiate(rh.get("Accept-Encoding"));
+            if (ae != null) rh.set("Accept-Encoding", ae);
+        }
 
         // ---------------------------------------------------------------- request
         Framing rf = requestFraming(rh);

@@ -41,6 +41,7 @@ public class MitmCheck {
     static void serveHttp(Socket s, InputStream in, OutputStream out) throws IOException {
         while (true) {
             String rl = line(in); if (rl == null) return;
+            lastAcceptEncoding = "";
             String[] p = rl.split(" ");
             StringBuilder hs = new StringBuilder(); int cl = 0; String l; boolean upgrade = false;
             while ((l = line(in)) != null && !l.isEmpty()) { hs.append(l).append('\n'); String lo = l.toLowerCase(); if (lo.startsWith("content-length:")) cl = Integer.parseInt(l.substring(15).trim()); if (lo.startsWith("accept-encoding:")) lastAcceptEncoding = l.substring(16).trim(); if (lo.startsWith("upgrade:")) upgrade = true; }
@@ -131,13 +132,16 @@ public class MitmCheck {
         int wrongName = serve(tlsServer(serverCtx(upCa.leafFor("other.test"))), new ConnHandler() { public void run(Socket s, InputStream i, OutputStream o) throws Exception { serveHttp(s, i, o); } });
 
         final Map<String, Integer> ports = new HashMap<String, Integer>();
-        ports.put("127.0.0.2", tlsHttp); ports.put("127.0.0.3", plainHttp); ports.put("127.0.0.4", tlsRaw); ports.put("127.0.0.5", serverFirst); ports.put("127.0.0.6", rogueTls); ports.put("127.0.0.7", wrongName);
+        ports.put("127.0.0.2", tlsHttp); ports.put("127.0.0.3", plainHttp); ports.put("127.0.0.4", tlsRaw); ports.put("127.0.0.5", serverFirst); ports.put("127.0.0.10", plainHttp); ports.put("127.0.0.11", tlsHttp); ports.put("127.0.0.6", rogueTls); ports.put("127.0.0.7", wrongName);
         final Hooks hooks = new Hooks();
         InterceptProxy.Options opts = new InterceptProxy.Options();
         opts.upstreamFactory = ctxTrusting(upCa.caCertificate()).getSocketFactory();
         opts.maxBody = 64 * 1024;
         InterceptProxy proxy = new InterceptProxy(proxyCa, new InterceptProxy.Resolver() { public InterceptProxy.Target resolve(Socket c) {
             String a = c.getLocalAddress().getHostAddress(); Integer p = ports.get(a); if (p == null) return null;
+            // 127.0.0.10 / .11: the program was going to an IPv6 address that nothing answers on (a network without IPv6)
+            if (a.equals("127.0.0.10")) return new InterceptProxy.Target("::1", p, "localhost", new ConnInfo());
+            if (a.equals("127.0.0.11")) return new InterceptProxy.Target("::1", p, "localhost", new ConnInfo());
             return new InterceptProxy.Target("127.0.0.1", p, "test.local", new ConnInfo()); } }, hooks, opts);
         int pp = proxy.start(0);
         SSLContext client = ctxTrusting(proxyCa.caCertificate());
@@ -287,6 +291,40 @@ public class MitmCheck {
         int rd = none.getInputStream().read();
         check("a connection the resolver does not know is closed", rd == -1);
         none.close();
+
+        // 14: the program picked an IPv6 address this network cannot reach: the proxy goes on over IPv4 for it
+        hooks.reset();
+        Socket v6 = new Socket(); v6.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0)); v6.connect(new InetSocketAddress("127.0.0.10", pp)); v6.setSoTimeout(10000);
+        send(v6.getOutputStream(), "GET /head HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        r = read(v6.getInputStream(), false);
+        check("plain HTTP to an unreachable IPv6 address falls back to IPv4", new String(r.body).equals("hello"));
+        v6.close();
+        hooks.reset();
+        s = tls(client, "127.0.0.11", pp, "test.local", true);
+        send(s.getOutputStream(), "GET /head HTTP/1.1\r\nHost: test.local\r\n\r\n");
+        r = read(s.getInputStream(), false);
+        check("TLS to an unreachable IPv6 address falls back to IPv4 (the name comes from the target)", new String(r.body).equals("hello"));
+        s.close();
+
+        // 15: Accept-Encoding is only ever narrowed: the program must not get an encoding it did not ask for
+        s = tls(client, "127.0.0.2", pp, "test.local", true);
+        hooks.reset(); hooks.readable = true; hooks.respMode = HttpHooks.BODY_LOOK;
+        send(s.getOutputStream(), "GET /head HTTP/1.1\r\nHost: test.local\r\n\r\n");
+        read(s.getInputStream(), false);
+        check("readable answer, program sent no Accept-Encoding: none is added", lastAcceptEncoding.isEmpty());
+        send(s.getOutputStream(), "GET /head HTTP/1.1\r\nHost: test.local\r\nAccept-Encoding: identity\r\n\r\n");
+        read(s.getInputStream(), false);
+        check("readable answer, program asked for identity: it stays identity", lastAcceptEncoding.equals("identity"));
+        send(s.getOutputStream(), "GET /head HTTP/1.1\r\nHost: test.local\r\nAccept-Encoding: deflate\r\n\r\n");
+        read(s.getInputStream(), false);
+        check("readable answer, program accepts only deflate: gzip is not asked for", lastAcceptEncoding.equals("deflate"));
+        send(s.getOutputStream(), "GET /head HTTP/1.1\r\nHost: test.local\r\nAccept-Encoding: br\r\n\r\n");
+        read(s.getInputStream(), false);
+        check("readable answer, program accepts only what we cannot decode: header untouched", lastAcceptEncoding.equals("br") || Codec.supported("br"));
+        send(s.getOutputStream(), "GET /head HTTP/1.1\r\nHost: test.local\r\nAccept-Encoding: gzip;q=0, *\r\n\r\n");
+        read(s.getInputStream(), false);
+        check("readable answer, gzip refused with q=0 and * accepted: gzip is left out", !lastAcceptEncoding.contains("gzip") && lastAcceptEncoding.contains("deflate"));
+        s.close();
 
         proxy.stop();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");

@@ -4,7 +4,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
@@ -33,10 +36,48 @@ public final class Codec {
 
     /** The Accept-Encoding value to ask upstream for when we want to read the answer: only what can be decoded. */
     public static String acceptable() {
-        StringBuilder sb = new StringBuilder("gzip, deflate");
-        if (supported("br")) sb.append(", br");
-        if (supported("zstd")) sb.append(", zstd");
+        return join(decodable());
+    }
+
+    private static List<String> decodable() {
+        List<String> l = new ArrayList<String>();
+        l.add("gzip"); l.add("deflate");
+        if (supported("br")) l.add("br");
+        if (supported("zstd")) l.add("zstd");
+        return l;
+    }
+
+    private static String join(List<String> l) {
+        StringBuilder sb = new StringBuilder();
+        for (String s : l) { if (sb.length() > 0) sb.append(", "); sb.append(s); }
         return sb.toString();
+    }
+
+    /**
+     * The Accept-Encoding to send upstream when the answer must be readable: what we can decode AND the program itself accepts, so
+     * the program never receives an encoding it did not ask for (a program that sent none, or "identity", must get a plain body).
+     * Returns null when nothing can be improved: the header is then left exactly as the program sent it.
+     */
+    public static String negotiate(String client) {
+        if (client == null) return null;
+        Set<String> yes = new HashSet<String>(), no = new HashSet<String>();
+        boolean star = false;
+        for (String part : client.split(",")) {
+            String[] kv = part.split(";");
+            String enc = kv[0].trim().toLowerCase();
+            if (enc.isEmpty()) continue;
+            boolean zero = false;
+            for (int i = 1; i < kv.length; i++) {
+                String q = kv[i].trim().toLowerCase();
+                if (q.startsWith("q=")) { try { zero = Double.parseDouble(q.substring(2).trim()) <= 0; } catch (NumberFormatException ignored) { } }
+            }
+            if (zero) no.add(enc);
+            else if (enc.equals("*")) star = true;
+            else yes.add(enc);
+        }
+        List<String> out = new ArrayList<String>();
+        for (String c : decodable()) if (yes.contains(c) || (star && !no.contains(c))) out.add(c);
+        return out.isEmpty() ? null : join(out);
     }
 
     /** Decodes [data] that was encoded with [encodings] in that order (so they are undone last to first). */

@@ -83,7 +83,16 @@ public class MitmCheck {
         public void onDone(HttpExchange x, String err) { done.add(x); if (err != null) errors.add(err); }
         public void onStream(ConnInfo c, boolean fromClient, byte[] d, int n) { (fromClient ? up : down).addAndGet(n); streamText.append(new String(d, 0, n)); }
         public void onConnectionError(ConnInfo c, String e) { errors.add(e); }
-        HttpExchange last() { return done.get(done.size() - 1); }
+        HttpExchange last() throws InterruptedException { long end = System.currentTimeMillis() + 2000; while (done.isEmpty() && System.currentTimeMillis() < end) Thread.sleep(20); Thread.sleep(50); return done.get(done.size() - 1); }   // onDone runs just after the answer is written
+        /** The newest exchange for [target]; waits for it, because onDone runs just after the answer is written (and for an upgrade only when the connection ends). */
+        HttpExchange find(String target) throws InterruptedException {
+            long end = System.currentTimeMillis() + 3000;
+            while (System.currentTimeMillis() < end) {
+                for (int i = done.size() - 1; i >= 0; i--) if (done.get(i).target.equals(target)) { Thread.sleep(30); return done.get(i); }
+                Thread.sleep(20);
+            }
+            return null;
+        }
         void reset() { reqMode = respMode = BODY_NONE; readable = false; blockIfReqContains = null; reqFrom = respFrom = null; done.clear(); errors.clear(); }
     }
 
@@ -233,6 +242,7 @@ public class MitmCheck {
         String st = line(s.getInputStream()); while (!line(s.getInputStream()).isEmpty()) { }
         send(s.getOutputStream(), "hello-ws\n");
         String echoed = line(s.getInputStream());
+        for (int w = 0; w < 100 && !hooks.streamText.toString().contains("hello-ws"); w++) Thread.sleep(20);   // onStream runs just after the bytes are forwarded
         check("WebSocket: 101 passed on, permessage-deflate removed from the request, stream relayed both ways", st.contains("101") && !wsHeaders.toLowerCase().contains("permessage-deflate") && "hello-ws".equals(echoed) && hooks.streamText.toString().contains("hello-ws"));
         s.close();
 
@@ -241,7 +251,8 @@ public class MitmCheck {
         hooks.reset(); hooks.respMode = HttpHooks.BODY_EDIT; hooks.respFrom = "SECRET"; hooks.respTo = "plain-ok";
         send(plain.getOutputStream(), "GET /chunked HTTP/1.1\r\nHost: test.local\r\n\r\n");
         r = read(plain.getInputStream(), false);
-        check("plain HTTP (no TLS) is intercepted and edited too", new String(r.body).equals("Hello chunked plain-ok world") && !hooks.last().conn.tls);
+        HttpExchange plainX = hooks.find("/chunked");
+        check("plain HTTP (no TLS) is intercepted and edited too", new String(r.body).equals("Hello chunked plain-ok world") && plainX != null && !plainX.conn.tls);
         plain.close();
         s = tls(client, "127.0.0.4", pp, "test.local", true);
         send(s.getOutputStream(), "PING\n");

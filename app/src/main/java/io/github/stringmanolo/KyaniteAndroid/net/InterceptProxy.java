@@ -1,11 +1,9 @@
 package io.github.stringmanolo.KyaniteAndroid.net;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.SequenceInputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -117,6 +115,8 @@ public final class InterceptProxy {
 
     private void handle(Socket client) {
         Socket upstream = null;
+        Socket[] bridge = null;
+        Socket tls = null;       // the SSLSocket on the bridge: closing it first lets the bridge deliver what is still in flight
         ConnInfo ci = new ConnInfo();
         try {
             Target t = resolver.resolve(client);
@@ -159,12 +159,12 @@ public final class InterceptProxy {
                     return;
                 }
                 upstream = us;
-                byte[] rest = cw.buffered();
-                InputStream consumed = rest.length == 0 ? new ByteArrayInputStream(rec)
-                    : new SequenceInputStream(new ByteArrayInputStream(rec), new ByteArrayInputStream(rest));
                 SSLSocket cs;
                 try {
-                    cs = (SSLSocket) serverContext(host).getSocketFactory().createSocket(client, consumed, true); // error here
+                    // The ClientHello is already read. An SSLSocket must see the whole stream from its own socket (on Android it
+                    // reads the file descriptor directly), so the program's bytes are replayed through a loopback socket.
+                    bridge = bridge(client, rec, cw);
+                    cs = (SSLSocket) serverContext(host).getSocketFactory().createSocket(bridge[0], null, bridge[0].getPort(), true);
                     cs.setUseClientMode(false);
                     cs.startHandshake();
                 } catch (Exception e) {
@@ -172,6 +172,7 @@ public final class InterceptProxy {
                     return;
                 }
                 cs.setSoTimeout(opts.idleTimeoutMs);
+                tls = cs;
                 serve(new Wire(cs.getInputStream()), cs.getOutputStream(), new Wire(us.getInputStream()), us.getOutputStream(), cs, us, ci);
                 return;
             }
@@ -184,7 +185,57 @@ public final class InterceptProxy {
             if (running) hooks.onConnectionError(ci, "internal error: " + e);
         } finally {
             closeQuietly(upstream);
-            closeQuietly(client);
+            if (tls != null) {
+                // close_notify goes out through the bridge, whose copying thread closes the program's connection when it has
+                // delivered everything: closing the client socket here would cut off the end of the last answer
+                closeQuietly(tls);
+            } else {
+                if (bridge != null) { closeQuietly(bridge[0]); closeQuietly(bridge[1]); }
+                closeQuietly(client);
+            }
+        }
+    }
+
+    /**
+     * A real loopback connection that delivers [prefix] and then everything [client] sends (read through [from], which may have
+     * buffered some already), and whatever is written to it goes to [client]. Returns {the end for the SSLSocket, the feeding end}.
+     */
+    private Socket[] bridge(final Socket client, final byte[] prefix, final Wire from) throws IOException {
+        ServerSocket ss = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+        try {
+            final Socket outer = new Socket();
+            outer.connect(new InetSocketAddress("127.0.0.1", ss.getLocalPort()), 5000);
+            ss.setSoTimeout(5000);
+            final Socket inner = ss.accept();
+            if (inner.getPort() != outer.getLocalPort()) { closeQuietly(inner); closeQuietly(outer); throw new IOException("unexpected local connection"); }
+            pool.execute(new Runnable() { public void run() {
+                try {
+                    OutputStream o = outer.getOutputStream();
+                    o.write(prefix);
+                    byte[] b = new byte[16384];
+                    int n;
+                    while ((n = from.read(b, 0, b.length)) > 0) { o.write(b, 0, n); o.flush(); }
+                } catch (IOException ignored) {
+                } finally {
+                    try { outer.shutdownOutput(); } catch (IOException ignored) { }
+                }
+            } });
+            pool.execute(new Runnable() { public void run() {
+                try {
+                    InputStream i = outer.getInputStream();
+                    OutputStream o = client.getOutputStream();
+                    byte[] b = new byte[16384];
+                    int n;
+                    while ((n = i.read(b)) > 0) { o.write(b, 0, n); o.flush(); }
+                } catch (IOException ignored) {
+                } finally {
+                    closeQuietly(client);          // the SSLSocket is done: so is the program's connection
+                    closeQuietly(outer);
+                }
+            } });
+            return new Socket[]{inner, outer};
+        } finally {
+            try { ss.close(); } catch (IOException ignored) { }
         }
     }
 

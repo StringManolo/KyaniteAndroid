@@ -11,12 +11,14 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.net.ssl.KeyManager;
@@ -60,6 +62,12 @@ public final class InterceptProxy {
         public boolean interceptTls = true;
         public int connectTimeoutMs = 10000;
         public int idleTimeoutMs = 120000;
+        /** Inbound connections: tell the server who the client is (X-Forwarded-For / -Proto / -Host), since it only sees us. */
+        public boolean forwardedHeaders = true;
+        /** Inbound connections served at the same time, all listeners together; more are closed at once. */
+        public int maxInbound = 512;
+        /** Inbound connections open at the same time from one client address; more are closed at once (0 = no limit). */
+        public int maxPerPeer = 64;
     }
 
     private static final int DETECT_MS = 400;
@@ -69,6 +77,8 @@ public final class InterceptProxy {
     private final HttpHooks hooks;
     private final Options opts;
     private final AtomicLong ids = new AtomicLong();
+    private final List<ServerSocket> listeners = new ArrayList<ServerSocket>();
+    private final Semaphore inboundSlots;
     private ServerSocket server;
     private ExecutorService pool;
     private volatile boolean running;
@@ -78,6 +88,7 @@ public final class InterceptProxy {
 
     public InterceptProxy(CertAuthority ca, Resolver resolver, HttpHooks hooks, Options opts) {
         this.ca = ca; this.resolver = resolver; this.hooks = hooks; this.opts = opts;
+        this.inboundSlots = new Semaphore(Math.max(1, opts.maxInbound));
     }
 
     // ------------------------------------------------------------------ server
@@ -85,17 +96,23 @@ public final class InterceptProxy {
     /** Starts accepting on every local address (127.0.0.0/8 included) and returns the port. Only loopback peers are served. */
     public synchronized int start(int port) throws IOException {
         server = new ServerSocket(port, 256, InetAddress.getByName("0.0.0.0"));
-        running = true;
-        pool = Executors.newCachedThreadPool(new ThreadFactory() {
-            public Thread newThread(Runnable r) { Thread t = new Thread(r, "kyanite-mitm"); t.setDaemon(true); return t; }
-        });
+        ensurePool();
         pool.execute(new Runnable() { public void run() { acceptLoop(); } });
         return server.getLocalPort();
+    }
+
+    private void ensurePool() {
+        running = true;
+        if (pool == null) pool = Executors.newCachedThreadPool(new ThreadFactory() {
+            public Thread newThread(Runnable r) { Thread t = new Thread(r, "kyanite-mitm"); t.setDaemon(true); return t; }
+        });
     }
 
     public synchronized void stop() {
         running = false;
         try { if (server != null) server.close(); } catch (IOException ignored) { }
+        for (ServerSocket l : listeners) try { l.close(); } catch (IOException ignored) { }
+        listeners.clear();
         if (pool != null) pool.shutdownNow();
         server = null; pool = null;
     }
@@ -109,6 +126,143 @@ public final class InterceptProxy {
             try {
                 pool.execute(new Runnable() { public void run() { handle(c); } });
             } catch (RuntimeException e) { closeQuietly(c); return; }
+        }
+    }
+
+    // ------------------------------------------------------------------ inbound (reverse proxy)
+
+    /**
+     * A public port that carries what arrives to a server of this device: connections are accepted here, optionally with TLS
+     * ended here (with the server's own certificate), and sent on to the real server, which listens somewhere else (normally
+     * on 127.0.0.1). The same rules and hooks as for outgoing traffic see the exchanges, marked [ConnInfo#inbound].
+     */
+    public static final class Listener {
+        public String name = "";
+        public String bind = "0.0.0.0";
+        public int port;
+        public String backendHost = "127.0.0.1";
+        public int backendPort;
+        /** Not null: TLS is ended here with this context (the server then speaks plain HTTP behind). */
+        public SSLContext tls;
+        /** Keep what a proxy in front of us already said in X-Forwarded-For and add the client to it (otherwise it is replaced). */
+        public boolean trustForwarded;
+        /** Who may connect: a list of addresses/ranges (see [Cidr]); "" = anybody. Others are closed at once, before anything is read. */
+        public String allow = "";
+    }
+
+    /** Starts accepting for [l]; returns the port. Throws if the port cannot be used (it is busy, or below 1024). */
+    public synchronized int listen(final Listener l) throws IOException {
+        Cidr.parse(l.allow);
+        ensurePool();
+        ServerSocket ss = new ServerSocket();
+        try {
+            ss.setReuseAddress(true);
+            ss.bind(new InetSocketAddress(InetAddress.getByName(l.bind), l.port), 256);
+        } catch (IOException e) { try { ss.close(); } catch (IOException ignored) { } throw e; }
+        final ServerSocket fs = ss;
+        listeners.add(fs);
+        final Cidr allowed = Cidr.parse(l.allow);                // throws IllegalArgumentException for a bad list (before anything is bound)
+        pool.execute(new Runnable() { public void run() { acceptInbound(fs, l, allowed.isEmpty() ? null : allowed); } });
+        return fs.getLocalPort();
+    }
+
+    /** Stops accepting on every listener (connections already open go on); [listen] can then start the current set again. */
+    public synchronized void closeListeners() {
+        for (ServerSocket l : listeners) try { l.close(); } catch (IOException ignored) { }
+        listeners.clear();
+    }
+
+    private void acceptInbound(ServerSocket ss, final Listener l, Cidr allowed) {
+        long lastNote = 0;
+        while (running) {
+            final Socket c;
+            try { c = ss.accept(); } catch (IOException e) { return; }
+            final String ip = c.getInetAddress().getHostAddress();
+            if (allowed != null && !allowed.matches(ip)) {
+                closeQuietly(c);
+                long now = System.currentTimeMillis();
+                if (now - lastNote > 10000) {                   // a scan must not flood the log: one line per 10 s
+                    lastNote = now;
+                    ConnInfo ci = new ConnInfo();
+                    ci.inbound = true; ci.listener = l.name; ci.peer = ip; ci.peerIp = ip; ci.host = l.name.isEmpty() ? "port " + l.port : l.name;
+                    hooks.onConnectionError(ci, "connection from " + ip + " refused: not in the allowed clients of " + ci.host);
+                }
+                continue;
+            }
+            if (!takePeer(ip)) { closeQuietly(c); continue; }
+            if (!inboundSlots.tryAcquire()) { dropPeer(ip); closeQuietly(c); continue; }
+            try {
+                pool.execute(new Runnable() { public void run() { try { handleInbound(c, l); } finally { inboundSlots.release(); dropPeer(ip); } } });
+            } catch (RuntimeException e) { inboundSlots.release(); dropPeer(ip); closeQuietly(c); return; }
+        }
+    }
+
+    private final Map<String, Integer> perPeer = new java.util.HashMap<String, Integer>();
+
+    /** One more connection of [ip]; false when it already has [Options#maxPerPeer] (one client must not use up every slot). */
+    private boolean takePeer(String ip) {
+        synchronized (perPeer) {
+            Integer n = perPeer.get(ip);
+            int v = n == null ? 0 : n;
+            if (opts.maxPerPeer > 0 && v >= opts.maxPerPeer) return false;
+            perPeer.put(ip, v + 1);
+            return true;
+        }
+    }
+
+    private void dropPeer(String ip) {
+        synchronized (perPeer) {
+            Integer n = perPeer.get(ip);
+            if (n == null || n <= 1) perPeer.remove(ip); else perPeer.put(ip, n - 1);
+        }
+    }
+
+    private void handleInbound(Socket client, Listener l) {
+        Socket upstream = null;
+        SSLSocket cs = null;
+        ConnInfo ci = new ConnInfo();
+        ci.inbound = true;
+        ci.listener = l.name;
+        ci.trustForwarded = l.trustForwarded;
+        ci.ip = l.backendHost; ci.port = l.backendPort;
+        ci.host = l.name.isEmpty() ? "port " + l.port : l.name;
+        ci.tls = l.tls != null;
+        ci.peerIp = client.getInetAddress().getHostAddress();
+        ci.peer = ci.peerIp + ":" + client.getPort();
+        try {
+            client.setSoTimeout(15000);                          // a slow or silent handshake must not hold a slot
+            InputStream in; OutputStream out;
+            if (l.tls != null) {
+                cs = (SSLSocket) l.tls.getSocketFactory().createSocket(client, null, client.getPort(), true);
+                cs.setUseClientMode(false);
+                try { cs.startHandshake(); } catch (IOException e) {
+                    hooks.onConnectionError(ci, "TLS with " + ci.peer + " on " + ci.host + " failed: " + e);
+                    return;
+                }
+                cs.setSoTimeout(opts.idleTimeoutMs);
+                in = cs.getInputStream(); out = cs.getOutputStream();
+            } else {
+                client.setSoTimeout(opts.idleTimeoutMs);
+                in = client.getInputStream(); out = client.getOutputStream();
+            }
+            Socket side = cs != null ? cs : client;
+            Wire cw = new Wire(in);
+            try {
+                upstream = connect(l.backendHost, l.backendPort);
+            } catch (IOException e) {
+                hooks.onConnectionError(ci, "the server behind " + ci.host + " (" + l.backendHost + ":" + l.backendPort + ") does not answer: " + e);
+                side.setSoTimeout(DETECT_MS);
+                if (looksLikeHttp(cw.peekBytes(16))) writeCanned(out, 502, "Bad Gateway", "Bad gateway: the server behind this port does not answer.\n", null, false, true);
+                return;
+            }
+            serve(cw, out, new Wire(upstream.getInputStream()), upstream.getOutputStream(), side, upstream, ci);
+        } catch (IOException e) {
+            if (running) hooks.onConnectionError(ci, e.toString());
+        } catch (Exception e) {
+            if (running) hooks.onConnectionError(ci, "internal error: " + e);
+        } finally {
+            closeQuietly(upstream);
+            closeQuietly(cs != null ? cs : client);
         }
     }
 
@@ -513,16 +667,32 @@ public final class InterceptProxy {
         }
     }
 
-    private static void writeCanned(OutputStream co, int status, String reason, String body, boolean close) throws IOException {
+    /** The answer a hook asked for with [HttpExchange#blocked]: its status, type and text (no body for HEAD). */
+    private static void writeCanned(OutputStream co, HttpExchange x, boolean close) throws IOException {
+        writeCanned(co, x.blockStatus, reasonFor(x.blockStatus), x.blockBody, x.blockContentType, "HEAD".equals(x.method), close);
+    }
+
+    private static void writeCanned(OutputStream co, int status, String reason, String body, String contentType, boolean noBody, boolean close) throws IOException {
         byte[] b = body.getBytes("UTF-8");
-        String head = "HTTP/1.1 " + status + " " + reason + "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + b.length
+        if (contentType == null || contentType.isEmpty() || contentType.indexOf('\r') >= 0 || contentType.indexOf('\n') >= 0) contentType = "text/plain; charset=utf-8";
+        String head = "HTTP/1.1 " + status + " " + reason + "\r\nContent-Type: " + contentType + "\r\nContent-Length: " + b.length
             + "\r\n" + (close ? "Connection: close\r\n" : "") + "\r\n";
         co.write(head.getBytes("ISO-8859-1"));
-        co.write(b);
+        if (!noBody) co.write(b);
         co.flush();
     }
 
-    private static String reasonFor(int s) { return s == 403 ? "Forbidden" : s == 502 ? "Bad Gateway" : s == 451 ? "Unavailable For Legal Reasons" : "Blocked"; }
+    private static String reasonFor(int s) {
+        switch (s) {
+            case 200: return "OK"; case 201: return "Created"; case 202: return "Accepted"; case 204: return "No Content";
+            case 301: return "Moved Permanently"; case 302: return "Found"; case 307: return "Temporary Redirect"; case 308: return "Permanent Redirect";
+            case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden"; case 404: return "Not Found";
+            case 405: return "Method Not Allowed"; case 410: return "Gone"; case 418: return "I'm a teapot"; case 429: return "Too Many Requests";
+            case 451: return "Unavailable For Legal Reasons"; case 500: return "Internal Server Error"; case 502: return "Bad Gateway";
+            case 503: return "Service Unavailable"; case 504: return "Gateway Timeout";
+            default: return "Blocked";
+        }
+    }
 
     /** Serialises a head: the first line and the headers. */
     private static byte[] headBytes(String first, Headers h) throws IOException {
@@ -561,6 +731,7 @@ public final class InterceptProxy {
             co.flush();
             rh.remove("Expect");
         }
+        forwardedHeaders(rh, ci);
         boolean clientKeep = !keepAliveHeader(rh).contains("close") && (!isHttp10(x.version) || keepAliveHeader(rh).contains("keep-alive"));
         if (!upgrade && opts.decompress && hooks.wantReadableResponse(x)) {
             // only ever narrow what the program accepts: an answer in an encoding it did not ask for would reach it undecoded
@@ -607,9 +778,10 @@ public final class InterceptProxy {
         }
 
         if (x.blocked) {
-            writeCanned(co, x.blockStatus, reasonFor(x.blockStatus), x.blockBody, true);
+            writeCanned(co, x, true);
             return false;
         }
+        rh = x.reqHeaders;                                       // a hook may have replaced them
 
         if (want == HttpHooks.BODY_EDIT) {
             if (!reqSpilled) {
@@ -652,13 +824,13 @@ public final class InterceptProxy {
             break;
         }
         Headers ph = x.respHeaders;
-        String statusLine = "HTTP/1.1 " + x.status + (x.reason.isEmpty() ? "" : " " + x.reason);
-        String sp0 = rs.start.split(" ", 2)[0];
-        if (sp0.startsWith("HTTP/")) statusLine = sp0 + " " + x.status + (x.reason.isEmpty() ? "" : " " + x.reason);
+        final String sp0 = rs.start.split(" ", 2)[0].startsWith("HTTP/") ? rs.start.split(" ", 2)[0] : "HTTP/1.1";
+        String statusLine = statusLineOf(sp0, x);
 
         if (x.status == 101) {                                   // an upgrade (WebSocket): from here it is a plain stream
             hooks.onResponse(x);
-            if (x.blocked) { writeCanned(co, x.blockStatus, reasonFor(x.blockStatus), x.blockBody, true); return false; }
+            if (x.blocked) { writeCanned(co, x, true); return false; }
+            ph = x.respHeaders; statusLine = statusLineOf(sp0, x);       // a hook may have changed them
             co.write(headBytes(statusLine, ph));
             co.flush();
             relay(cw, co, uw, uo, cs, us, ci);
@@ -678,13 +850,13 @@ public final class InterceptProxy {
             final HttpExchange fx = x;
             final OutputStream fco = co;
             final Framing ffr = pf;
-            final String fstatus = statusLine;
+            final String fsp0 = sp0;
             respSpilled = pump(uw, pf, plen, null, cap, opts.maxBody, new Spill() {
                 public OutputStream start(byte[] prefix) throws IOException {
                     fx.respBody = prefix; fx.respBodyPartial = true;
                     hooks.onResponse(fx);
                     if (fx.blocked) throw new IOException("a body that is too big to hold cannot be blocked after it started");
-                    fco.write(headBytes(fstatus, fx.respHeaders));
+                    fco.write(headBytes(statusLineOf(fsp0, fx), fx.respHeaders));
                     if (ffr == Framing.CHUNKED) {
                         fco.write((Integer.toHexString(prefix.length) + "\r\n").getBytes("ISO-8859-1"));
                         fco.write(prefix);
@@ -704,9 +876,10 @@ public final class InterceptProxy {
         }
 
         if (x.blocked) {
-            writeCanned(co, x.blockStatus, reasonFor(x.blockStatus), x.blockBody, true);
+            writeCanned(co, x, true);
             return false;                                         // what the server was still sending is dropped with the connection
         }
+        ph = x.respHeaders; statusLine = statusLineOf(sp0, x);   // what the hooks may have changed
 
         if (pwant == HttpHooks.BODY_EDIT) {
             if (!respSpilled) {
@@ -739,6 +912,21 @@ public final class InterceptProxy {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static String statusLineOf(String version, HttpExchange x) {
+        return version + " " + x.status + (x.reason.isEmpty() ? "" : " " + x.reason);
+    }
+
+    /** What the server behind an inbound port should know about the real client. */
+    private void forwardedHeaders(Headers rh, ConnInfo ci) {
+        if (!ci.inbound || !opts.forwardedHeaders || ci.peer.isEmpty()) return;
+        String ip = ci.peer.substring(0, ci.peer.lastIndexOf(':'));
+        String old = rh.get("X-Forwarded-For");
+        rh.set("X-Forwarded-For", ci.trustForwarded && old != null && !old.trim().isEmpty() ? old.trim() + ", " + ip : ip);
+        if (!ci.trustForwarded || !rh.has("X-Forwarded-Proto")) rh.set("X-Forwarded-Proto", ci.tls ? "https" : "http");
+        String host = rh.get("Host");
+        if (host != null && (!ci.trustForwarded || !rh.has("X-Forwarded-Host"))) rh.set("X-Forwarded-Host", host);
+    }
 
     private static void closeQuietly(Socket s) {
         if (s != null) try { s.close(); } catch (IOException ignored) { }

@@ -18,6 +18,9 @@
 - [x] Add permissions to install apks, so updates can be installed auto, if not, permissions are asked after download, which forces the user to download the apk 2 times (asked when choosing Automatic + button in Settings > Updates; the downloaded APK is installed right after granting; needs on-device testing)
 - Swap language live in notificacions?
 
+### QOL
+- Add docu for all the firewall tab
+
 ### Distribution
 - Add fastlanes
 

@@ -6,6 +6,7 @@ import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.system.Os
 import android.util.Log
+import io.github.stringmanolo.KyaniteAndroid.net.Cidr
 import io.github.stringmanolo.KyaniteAndroid.net.ContentRules
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -181,6 +182,7 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
             "log" -> log(rest, io)
             "hosts" -> hosts(rest, io)
             "content" -> content(rest, io)
+            "inbound" -> inbound(rest, io)
             else -> { io.warn("unknown command: $cmd\nTry: kyanite-firewall help\n"); 2 }
         }
     }
@@ -208,6 +210,8 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
         sb.append("local       : ").append(if (Cfg.fwLoopback) "allowed without asking" else "asked like the rest").append('\n')
         sb.append("names       : ").append(if (!Cfg.fwDns) "off (Resolve names)" else if (Firewall.dnsPort() > 0) "local DNS on 127.0.0.1:${Firewall.dnsPort()} (UDP and TCP)" else "on, starts with the next session").append('\n')
         sb.append("inspection  : ").append(if (Cfg.fwMitm) "HTTP/HTTPS on ports ${Cfg.fwMitmPorts}, ${FwContentRules.list(scope).size} content rule(s)" else "off").append('\n')
+        sb.append("incoming    : ").append(if (Cfg.fwInbound) "${FwListeners.list(scope).count { it.enabled }} port(s) open" else "off").append('\n')
+        sb.append("live edit   : ").append(if (Cfg.fwIntercept) "on (${Cfg.fwInterceptSide}${if (Cfg.fwInterceptResp) ", also responses" else ""})" else "off").append('\n')
         sb.append("rules       : ").append(FwRules.count(scope)).append('\n')
         sb.append("log         : ").append(if (Cfg.fwLog) "on" else "off")
             .append(if (Cfg.fwLog && Cfg.fwLogEncrypt) " (encrypted)" else "").append('\n')
@@ -220,14 +224,16 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
     private fun content(args: List<String>, io: Io): Int {
         val sub = args.firstOrNull() ?: "list"
         val rest = if (args.isEmpty()) args else args.drop(1)
-        val usage = "usage: content [list] | add --regex R [options] | rm ID | enable ID | disable ID | move ID up|down\n"
+        val usage = "usage: content [list] | add --regex R [options] | rm ID | enable ID | disable ID | move ID up|down | test --path P [options]\n"
+        // (the answer of a Block rule: --status 404 --body "..." --content-type text/html)
         when (sub) {
             "list" -> {
                 val sb = StringBuilder()
                 for (r in FwContentRules.list(scope)) {
-                    val a = when (r.action) { ContentRules.BLOCK -> "BLOCK"; ContentRules.REPLACE -> "REPLACE"; else -> "NOTE" }
+                    val a = when (r.action) { ContentRules.BLOCK -> "BLOCK" + (if (r.status > 0) " ${r.status}" else ""); ContentRules.REPLACE -> "REPLACE"; ContentRules.ADDHEADER -> "HEADER"; else -> "NOTE" }
                     sb.append(String.format("%-6s %-3s %-7s /%s/", r.id, if (r.enabled) "on" else "off", a, r.pattern))
-                    if (r.action == ContentRules.REPLACE) sb.append(" -> ").append(r.replacement)
+                    if (r.action == ContentRules.REPLACE || r.action == ContentRules.ADDHEADER) sb.append(" -> ").append(r.replacement)
+                    if (r.action == ContentRules.BLOCK && r.message.isNotEmpty()) sb.append(" says ").append(r.message.take(40).replace('\n', ' '))
                     sb.append("   [").append(r.summary()).append("]")
                     if (r.title.isNotEmpty()) sb.append("   # ").append(r.title)
                     sb.append('\n')
@@ -236,33 +242,56 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
                 return 0
             }
             "add" -> {
-                val o = Opts(rest, setOf("case-sensitive", "any-type"), setOf("regex", "action", "replace", "target", "direction", "host", "program", "title"))
+                val o = Opts(rest, setOf("case-sensitive", "any-type"), setOf("regex", "action", "replace", "target", "direction", "host", "program", "title", "side", "status", "body", "content-type", "client"))
                 if (o.error != null) { io.warn(o.error + "\n"); return 2 }
                 val pat = o.v["regex"] ?: run { io.warn("--regex is required\n"); return 2 }
                 val action = when (o.v["action"] ?: "note") {
-                    "note" -> ContentRules.NOTE; "block" -> ContentRules.BLOCK; "replace" -> ContentRules.REPLACE
-                    else -> { io.warn("--action is note, block or replace\n"); return 2 }
+                    "note" -> ContentRules.NOTE; "block" -> ContentRules.BLOCK; "replace" -> ContentRules.REPLACE; "header" -> ContentRules.ADDHEADER
+                    else -> { io.warn("--action is note, block, replace or header\n"); return 2 }
                 }
                 var target = 0
                 for (t in (o.v["target"] ?: "body").split(',')) when (t.trim()) {
                     "url" -> target = target or ContentRules.URL
                     "headers" -> target = target or ContentRules.HEADERS
                     "body" -> target = target or ContentRules.BODY
-                    else -> { io.warn("--target is a list of url, headers, body\n"); return 2 }
+                    "path" -> target = target or ContentRules.PATH
+                    else -> { io.warn("--target is a list of url, path, headers, body\n"); return 2 }
                 }
+                val side = when (o.v["side"] ?: "any") {
+                    "any" -> ContentRules.ANY; "in" -> ContentRules.INBOUND; "out" -> ContentRules.OUTBOUND
+                    else -> { io.warn("--side is any, in (arriving at an incoming port) or out (sent by programs here)\n"); return 2 }
+                }
+                val status = if (o.v["status"] == null) 0 else (o.v["status"]!!.toIntOrNull() ?: 0)
+                if (o.v["status"] != null && (status < 200 || status > 599)) { io.warn("--status is a number from 200 to 599\n"); return 2 }
+                if (action == ContentRules.ADDHEADER && !(o.v["replace"] ?: "").contains(':')) { io.warn("with --action header, --replace is the header to set: \"Name: value\"\n"); return 2 }
                 val dir = o.v["direction"] ?: "request"
                 if (dir !in listOf("request", "response", "both")) { io.warn("--direction is request, response or both\n"); return 2 }
                 val ignoreCase = "case-sensitive" !in o.f
                 val err = FwContentRules.check(pat, ignoreCase)
                 if (err != null) { io.warn("invalid regular expression: $err\n"); return 2 }
+                val client = o.v["client"] ?: ""
+                Cidr.check(client)?.let { io.warn("--client: $it\n"); return 2 }
+                if (client.isNotEmpty() && side == ContentRules.OUTBOUND) { io.warn("--client is for incoming traffic: use it with --side in (or any)\n"); return 2 }
                 val rule = FwContentRule("", o.v["title"] ?: "", true, dir != "response", dir != "request", target, pat, ignoreCase, action,
-                    o.v["replace"] ?: "", o.v["host"] ?: "", o.v["program"] ?: "", "any-type" in o.f)
+                    o.v["replace"] ?: "", o.v["host"] ?: "", o.v["program"] ?: "", "any-type" in o.f,
+                    side, status, o.v["body"] ?: "", o.v["content-type"] ?: "", client)
                 if (!mayChange(io, "add a content rule: /$pat/ (${rule.summary()})", listOf("action: " + (o.v["action"] ?: "note")))) return 4
                 // a rule with a title replaces the one with the same title, so a script can run twice
                 val same = if (rule.title.isNotEmpty()) FwContentRules.list(scope).firstOrNull { it.title == rule.title } else null
                 val saved = if (same != null) { FwContentRules.update(scope, rule.copy(id = same.id)); same } else FwContentRules.add(scope, rule)
                 io.say(saved.id + "\n")
                 return 0
+            }
+            "test" -> {
+                // tries the saved rules on an invented request, without sending anything: what would happen to it?
+                val o = Opts(rest, setOf("out"), setOf("client", "host", "method", "path", "header", "body"))
+                if (o.error != null) { io.warn(o.error + "\n"); return 2 }
+                val path = o.v["path"] ?: run { io.warn("--path is required, e.g. --path /etc/passwd\n"); return 2 }
+                val client = o.v["client"] ?: "203.0.113.7"
+                Cidr.check(client)?.let { io.warn("--client: $it\n"); return 2 }
+                val lines = FwContentRules.test(scope, "out" !in o.f, client, o.v["host"] ?: "example.com", (o.v["method"] ?: "GET").uppercase(), path, (o.v["header"] ?: "").replace("\\n", "\n"), o.v["body"] ?: "")
+                io.say(lines.joinToString("\n") + "\n")
+                return if (lines.last().startsWith("=> BLOCKED")) 1 else 0
             }
             "rm", "enable", "disable" -> {
                 if (rest.size != 1) { io.warn(usage); return 2 }
@@ -276,6 +305,56 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
                 val r = FwContentRules.list(scope).firstOrNull { it.id == rest[0] } ?: return notFound(io, rest[0])
                 if (!mayChange(io, "move content rule ${r.id} ${rest[1]}", listOf("/${r.pattern}/"))) return 4
                 FwContentRules.move(scope, r.id, if (rest[1] == "up") -1 else 1)
+                return 0
+            }
+            else -> { io.warn(usage); return 2 }
+        }
+    }
+
+    /** Ports that Kyanite opens for the servers of this environment: what arrives is checked by the rules, then goes to the server. */
+    private fun inbound(args: List<String>, io: Io): Int {
+        val sub = args.firstOrNull() ?: "list"
+        val rest = if (args.isEmpty()) args else args.drop(1)
+        val usage = "usage: inbound [list] | add --port N --to M [options] | rm ID | enable ID | disable ID\n"
+        when (sub) {
+            "list" -> {
+                val sb = StringBuilder()
+                for (l in FwListeners.list(scope)) {
+                    sb.append(String.format("%-6s %-3s %s", l.id, if (l.enabled) "on" else "off", l.summary()))
+                    if (l.name.isNotEmpty()) sb.append("   # ").append(l.name)
+                    sb.append('\n')
+                }
+                io.say(sb.toString())
+                if (!Cfg.fwInbound) io.warn("(incoming ports are off: Kyanite > Settings > Firewall > Incoming traffic)\n")
+                return 0
+            }
+            "add" -> {
+                val o = Opts(rest, setOf("trust-forwarded"), setOf("port", "to", "name", "bind", "cert", "key", "allow"))
+                if (o.error != null) { io.warn(o.error + "\n"); return 2 }
+                val port = o.v["port"]?.toIntOrNull() ?: run { io.warn("--port is required (the public port, 1024-65535)\n"); return 2 }
+                val to = o.v["to"]?.toIntOrNull() ?: run { io.warn("--to is required (the port your server listens on, at 127.0.0.1)\n"); return 2 }
+                val l = FwListener("", o.v["name"] ?: "", true, o.v["bind"] ?: "0.0.0.0", port, to, o.v["cert"] ?: "", o.v["key"] ?: "", "trust-forwarded" in o.f, o.v["allow"] ?: "")
+                // a port with the same name is replaced, so a script can run twice
+                val same = if (l.name.isNotEmpty()) FwListeners.list(scope).firstOrNull { it.name == l.name } else null
+                val err = FwListeners.check(scope, if (same != null) l.copy(id = same.id) else l)
+                if (err != null) { io.warn(L.t(err) + "\n"); return 2 }
+                if (l.bind == "0.0.0.0" && l.allow.isEmpty()) io.warn("(note: anybody on the network can connect to this port; restrict it with --allow 192.168.1.0/24)\n")
+                if (!mayChange(io, "open the port ${l.port} for a server on 127.0.0.1:${l.backendPort}", listOf(l.summary()) + (if (l.bind == "0.0.0.0") listOf("reachable from the network") else emptyList()))) return 4
+                val saved = if (same != null) { FwListeners.update(scope, l.copy(id = same.id)); same } else FwListeners.add(scope, l)
+                io.say(saved.id + "\n")
+                if (!Cfg.fwInbound) io.warn("(incoming ports are off: turn them on in Kyanite > Settings > Firewall > Incoming traffic)\n")
+                return 0
+            }
+            "rm", "enable", "disable" -> {
+                if (rest.size != 1) { io.warn(usage); return 2 }
+                val l = FwListeners.list(scope).firstOrNull { it.id == rest[0] } ?: return notFound(io, rest[0])
+                if (!mayChange(io, "$sub the incoming port ${l.port}", listOf(l.summary()))) return 4
+                if (sub == "rm") FwListeners.remove(scope, l.id) else {
+                    val n = l.copy(enabled = sub == "enable")
+                    val err = FwListeners.check(scope, n)
+                    if (err != null) { io.warn(L.t(err) + "\n"); return 2 }
+                    FwListeners.update(scope, n)
+                }
                 return 0
             }
             else -> { io.warn(usage); return 2 }
@@ -446,9 +525,32 @@ class FirewallCtl(private val ctx: Context, private val scope: String) {
   log [--tail N] [--allow|--deny] [--json]    recent connections and name lookups;  log clear
   hosts [IP]                      names the local DNS has seen for addresses
   content [list]                  rules about what travels inside HTTP/HTTPS (regular expressions), needs "Inspect HTTP and HTTPS"
-  content add --regex R [--action note|block|replace] [--replace TEXT] [--target url,headers,body]
-              [--direction request|response|both] [--host D] [--program P] [--title T] [--case-sensitive] [--any-type]
+  content add --regex R [--action note|block|replace|header] [--replace TEXT] [--target url,path,headers,body]
+              [--direction request|response|both] [--side any|in|out] [--host D] [--program P] [--title T]
+              [--status 404] [--body TEXT] [--content-type T] [--case-sensitive] [--any-type]
+      block   answers instead of the server (or of the client) with --status (default 403), --body and --content-type
+      header  sets the header given in --replace ("Name: value") when the regex matches
+      path    the request path and query, also as the server will read it (after %xx, "..", "//", ";x=1"), so
+              /%65tc/passwd does not get round a rule for ^/etc
+      --side  in = only what arrives at an incoming port, out = only what programs here send
+      --client  only for incoming traffic from these addresses or ranges (203.0.113.0/24, 10.0.0.5; comma separated)
   content rm|enable|disable ID | move ID up|down
+  content test --path P [--client IP] [--host H] [--method M] [--header 'A: b\nC: d'] [--body T] [--out]
+      tries the saved rules on an invented request and says what would happen (nothing is sent). Exit 1 if it would be blocked.
+
+  inbound [list]                  ports Kyanite opens for the servers of this environment (needs "Incoming traffic")
+  inbound add --port N --to M [--name X] [--bind 0.0.0.0] [--allow RANGES] [--cert FILE --key FILE] [--trust-forwarded]
+      --allow  who may connect: addresses or ranges, comma separated (192.168.1.0/24,10.0.0.5); anybody else is closed at once
+      Kyanite listens on N (1024-65535) and sends what arrives to your server on 127.0.0.1:M. With --cert and --key
+      (PEM files inside this environment) TLS ends in Kyanite and your server speaks plain HTTP. The server sees
+      the client in X-Forwarded-For. A port with the same --name is replaced.
+  inbound rm|enable|disable ID
+
+Example: refuse /etc and /.git on a web server on port 3000, answered as 404:
+  kyanite-firewall inbound add --name web --port 8080 --to 3000
+  kyanite-firewall content add --regex '^/(etc|\.git)(/|$)' --target path --side in --action block --status 404 \
+      --body 'Blocked by Kyanite firewall' --title 'no etc'
+  kyanite-firewall content test --path /%65tc/passwd        # => BLOCKED with 404 by "no etc"
 
 Changes need "Allow the command to change rules" in Kyanite > Settings > Firewall, and may ask the user to confirm each one.
 Exit status: 0 ok, 1 failed, 2 wrong usage, 3 command disabled, 4 changes not allowed, 5 reserved.

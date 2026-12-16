@@ -17,6 +17,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import io.github.stringmanolo.KyaniteAndroid.net.Cidr
 import io.github.stringmanolo.KyaniteAndroid.net.ContentRules
 
 /**
@@ -101,8 +102,8 @@ class FirewallContentRulesActivity : Activity() {
         if (rules.isNotEmpty()) list.addView(card, FwUi.lp(this, 10))
     }
 
-    private fun actionName(a: Int) = when (a) { ContentRules.BLOCK -> "BLOCK"; ContentRules.REPLACE -> "REPLACE"; else -> "NOTE" }
-    private fun actionColor(a: Int) = when (a) { ContentRules.BLOCK -> FwUi.BAD; ContentRules.REPLACE -> FwUi.WARN; else -> FwUi.ACCENT }
+    private fun actionName(a: Int) = when (a) { ContentRules.BLOCK -> "BLOCK"; ContentRules.REPLACE -> "REPLACE"; ContentRules.ADDHEADER -> "HEADER"; else -> "NOTE" }
+    private fun actionColor(a: Int) = when (a) { ContentRules.BLOCK -> FwUi.BAD; ContentRules.REPLACE -> FwUi.WARN; ContentRules.ADDHEADER -> FwUi.OK; else -> FwUi.ACCENT }
 
     private fun row(r: FwContentRule): View {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(4), dp(4)) }
@@ -115,7 +116,12 @@ class FirewallContentRulesActivity : Activity() {
         l1.setSpan(StyleSpan(Typeface.BOLD), 0, name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         center.addView(FwUi.mono(this, l1, 12f, FwUi.TEXT))
         val scopeText = listOf(r.host, r.exe).filter { it.isNotEmpty() }.joinToString(" · ")
-        center.addView(FwUi.mono(this, "/${r.pattern}/" + (if (r.action == ContentRules.REPLACE) " → ${r.replacement}" else ""), 11f, FwUi.ACCENT))
+        val shown = when (r.action) {
+            ContentRules.REPLACE, ContentRules.ADDHEADER -> " → ${r.replacement}"
+            ContentRules.BLOCK -> if (r.status > 0 || r.message.isNotEmpty()) " → ${if (r.status > 0) r.status else 403} ${r.message.take(30).replace('\n', ' ')}" else ""
+            else -> ""
+        }
+        center.addView(FwUi.mono(this, "/${r.pattern}/$shown", 11f, FwUi.ACCENT))
         center.addView(FwUi.mono(this, r.summary() + (if (scopeText.isEmpty()) "" else " · $scopeText"), 10f, FwUi.DIM))
         row.addView(center, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) })
         row.addView(FwUi.glyph(this, "▲") { FwContentRules.move(scope, r.id, -1); render() })
@@ -144,6 +150,7 @@ class FirewallContentRulesActivity : Activity() {
         var action = existing?.action ?: ContentRules.NOTE
         var ignoreCase = existing?.ignoreCase ?: true
         var anyType = existing?.anyType ?: false
+        var side = existing?.side ?: ContentRules.ANY
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), 0) }
 
         val title = field(box, L.t("Title"), L.t("e.g. AWS keys"), existing?.title ?: "")
@@ -151,7 +158,7 @@ class FirewallContentRulesActivity : Activity() {
 
         box.addView(FwUi.mono(this, L.t("Action").uppercase(), 10f, FwUi.DIM), FwUi.lp(this, 10))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val bs = listOf(ContentRules.NOTE to FwUi.ACCENT, ContentRules.BLOCK to FwUi.BAD, ContentRules.REPLACE to FwUi.WARN).map { (a, c) ->
+        val bs = listOf(ContentRules.NOTE to FwUi.ACCENT, ContentRules.BLOCK to FwUi.BAD, ContentRules.REPLACE to FwUi.WARN, ContentRules.ADDHEADER to FwUi.OK).map { (a, c) ->
             Pair(a, FwUi.button(this, L.t(actionName(a).lowercase().replaceFirstChar { it.uppercase() }), c) {})
         }
         fun styleActions() { for ((a, b) in bs) b.alpha = if (a == action) 1f else 0.3f }
@@ -161,19 +168,27 @@ class FirewallContentRulesActivity : Activity() {
         }
         styleActions()
         box.addView(actions, FwUi.lp(this, 3))
-        val replacement = field(box, L.t("Replace with (for Replace; $1 = group 1)"), L.t("text"), existing?.replacement ?: "")
+        val replacement = field(box, L.t("Replace with (Replace: $1 = group 1) · or the header to set (Header)"), L.t("text, or  X-Frame-Options: DENY"), existing?.replacement ?: "")
+        val status = field(box, L.t("Answer of a Block: status"), "403", existing?.status?.takeIf { it > 0 }?.toString() ?: "")
+        val message = field(box, L.t("Answer of a Block: text"), L.t("empty = a note from the firewall"), existing?.message ?: "")
+        val ctype = field(box, L.t("Answer of a Block: Content-Type"), "text/plain; charset=utf-8", existing?.contentType ?: "")
 
         box.addView(FwUi.mono(this, L.t("Look in").uppercase(), 10f, FwUi.DIM), FwUi.lp(this, 12))
         box.addView(FwUi.toggle(this, L.t("requests"), "", request) { request = it })
         box.addView(FwUi.toggle(this, L.t("responses"), "", response) { response = it })
         box.addView(FwUi.toggle(this, L.t("url"), "", target and ContentRules.URL != 0) { target = if (it) target or ContentRules.URL else target and ContentRules.URL.inv() })
+        box.addView(FwUi.toggle(this, L.t("path"), L.t("(safe against %65tc, .. and //)"), target and ContentRules.PATH != 0) { target = if (it) target or ContentRules.PATH else target and ContentRules.PATH.inv() })
         box.addView(FwUi.toggle(this, L.t("headers"), "", target and ContentRules.HEADERS != 0) { target = if (it) target or ContentRules.HEADERS else target and ContentRules.HEADERS.inv() })
         box.addView(FwUi.toggle(this, L.t("body"), "", target and ContentRules.BODY != 0) { target = if (it) target or ContentRules.BODY else target and ContentRules.BODY.inv() })
         box.addView(FwUi.toggle(this, L.t("ignore case"), "", ignoreCase) { ignoreCase = it })
         box.addView(FwUi.toggle(this, L.t("any body"), L.t("(also binary)"), anyType) { anyType = it })
 
+        box.addView(FwUi.mono(this, L.t("Traffic").uppercase(), 10f, FwUi.DIM), FwUi.lp(this, 12))
+        ui.spinner(box, listOf(L.t("Any traffic"), L.t("Only what programs here send out"), L.t("Only what arrives at an incoming port")),
+            when (side) { ContentRules.OUTBOUND -> 1; ContentRules.INBOUND -> 2; else -> 0 }) { side = when (it) { 1 -> ContentRules.OUTBOUND; 2 -> ContentRules.INBOUND; else -> ContentRules.ANY } }
         val host = field(box, L.t("Only for these domains"), L.t("*.example.com, empty = any"), existing?.host ?: "")
         val exe = field(box, L.t("Only for this program"), L.t("curl, empty = any"), existing?.exe ?: "")
+        val client = field(box, L.t("Only for these clients (incoming traffic)"), "203.0.113.0/24, 10.0.0.5", existing?.client ?: "")
         box.addView(FwUi.mono(this, L.t("A rule that blocks or replaces holds the whole body until it is checked (up to 8 MB; bigger ones pass untouched). A very slow expression is cut off after 0.2 s and skipped."), 11f, FwUi.DIM), FwUi.lp(this, 12))
 
         val dialog = AlertDialog.Builder(this)
@@ -186,12 +201,18 @@ class FirewallContentRulesActivity : Activity() {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val pat = pattern.text.toString()
             if (pat.isEmpty()) { ui.toast("Write a regular expression."); return@setOnClickListener }
+            val cerr = Cidr.check(client.text.toString())
+            if (cerr != null) { ui.toast(L.f("Clients: %s", cerr)); return@setOnClickListener }
             val err = FwContentRules.check(pat, ignoreCase)
             if (err != null) { ui.toast(L.f("Invalid expression: %s", err)); return@setOnClickListener }
             if (!request && !response) { ui.toast("Choose requests, responses or both."); return@setOnClickListener }
-            if (target == 0) { ui.toast("Choose where to look: url, headers or body."); return@setOnClickListener }
+            if (target == 0) { ui.toast("Choose where to look: url, path, headers or body."); return@setOnClickListener }
+            val st = status.text.toString().trim().toIntOrNull() ?: 0
+            if (status.text.toString().trim().isNotEmpty() && (st < 200 || st > 599)) { ui.toast("The status must be a number from 200 to 599."); return@setOnClickListener }
+            if (action == ContentRules.ADDHEADER && !replacement.text.toString().contains(':')) { ui.toast("For Header write the header as  Name: value"); return@setOnClickListener }
             val rule = FwContentRule(existing?.id ?: "", title.text.toString().trim(), existing?.enabled ?: true, request, response,
-                target, pat, ignoreCase, action, replacement.text.toString(), host.text.toString().trim(), exe.text.toString().trim(), anyType)
+                target, pat, ignoreCase, action, replacement.text.toString(), host.text.toString().trim(), exe.text.toString().trim(), anyType,
+                side, st, message.text.toString(), ctype.text.toString().trim(), client.text.toString().trim())
             if (existing == null) FwContentRules.add(scope, rule) else FwContentRules.update(scope, rule)
             dialog.dismiss()
             render()

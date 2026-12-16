@@ -575,3 +575,84 @@ Choose where to look: url, headers or body.	Elige dónde buscar: url, cabeceras 
 Note	Avisar
 Block	Bloquear
 Replace	Reemplazar
+Incoming traffic (servers)	Tráfico entrante (servidores)
+Open ports for the servers of the environments	Abrir puertos para los servidores de los entornos
+Kyanite listens on a public port and passes what arrives to your server, which listens on another port of this device. Content rules (set to "only incoming") can block paths such as /etc, change requests and answers, or reply with your own text, and live editing can hold requests. Works without the firewall questions. With a certificate and key of your server, HTTPS is opened here too.	Kyanite escucha en un puerto público y pasa lo que llega a tu servidor, que escucha en otro puerto de este dispositivo. Las reglas de contenido (con "solo entrante") pueden bloquear rutas como /etc, cambiar peticiones y respuestas o contestar con tu propio texto, y la edición en vivo puede retener peticiones. Funciona sin las preguntas del firewall. Con el certificado y la clave de tu servidor, aquí también se abre el HTTPS.
+Incoming ports…	Puertos entrantes…
+Live editing of traffic	Edición en vivo del tráfico
+Offer to edit traffic live (like an intercepting proxy)	Ofrecer editar el tráfico en vivo (como un proxy de interceptación)
+Each message that matches is held: a notification and an editor screen let you change it as raw HTTP, forward it or drop it with your own answer. The program (or the client of your server) waits meanwhile; an unanswered message is refused. Needs "Inspect HTTP and HTTPS traffic" or incoming ports.	Cada mensaje que coincide se retiene: una notificación y una pantalla de edición permiten cambiarlo como HTTP en bruto, reenviarlo o descartarlo con tu propia respuesta. Mientras, el programa (o el cliente de tu servidor) espera; un mensaje sin respuesta se rechaza. Necesita "Inspeccionar tráfico HTTP y HTTPS" o puertos entrantes.
+Also hold the responses (not only the requests)	Retener también las respuestas (no solo las peticiones)
+Which traffic	Qué tráfico
+Incoming and outgoing	Entrante y saliente
+Only incoming (to my servers)	Solo entrante (a mis servidores)
+Only outgoing (from programs)	Solo saliente (de los programas)
+Only for these domains: %s   ·   refuse after %d s	Solo para estos dominios: %s   ·   rechazar tras %d s
+Choose the domains	Elegir los dominios
+Domains to hold (empty = all)	Dominios a retener (vacío = todos)
+Change the time before refusing	Cambiar el tiempo antes de rechazar
+Seconds	Segundos
+Choose between 5 and 600 seconds.	Elige entre 5 y 600 segundos.
+Open the editor	Abrir el editor
+Header	Cabecera
+Replace with (Replace: $1 = group 1) · or the header to set (Header)	Reemplazar por (Reemplazar: $1 = grupo 1) · o la cabecera a poner (Cabecera)
+text, or  X-Frame-Options: DENY	texto, o  X-Frame-Options: DENY
+Answer of a Block: status	Respuesta de un Bloquear: estado
+Answer of a Block: text	Respuesta de un Bloquear: texto
+empty = a note from the firewall	vacío = una nota del firewall
+Answer of a Block: Content-Type	Respuesta de un Bloquear: Content-Type
+path	ruta
+(safe against %65tc, .. and //)	(a prueba de %65tc, .. y //)
+Traffic	Tráfico
+Any traffic	Cualquier tráfico
+Only what programs here send out	Solo lo que envían los programas de aquí
+Only what arrives at an incoming port	Solo lo que llega a un puerto entrante
+Choose where to look: url, path, headers or body.	Elige dónde buscar: url, ruta, cabeceras o cuerpo.
+The status must be a number from 200 to 599.	El estado debe ser un número de 200 a 599.
+For Header write the header as  Name: value	Para Cabecera escribe la cabecera como  Nombre: valor
+Incoming ports	Puertos entrantes
++ Port	+ Puerto
+Off: turn on "Incoming traffic" in Settings > Firewall for these ports to open.	Desactivado: activa "Tráfico entrante" en Ajustes > Firewall para que se abran estos puertos.
+No ports yet. Example: public port 8080 → your server on port 3000. Then use content rules ("only incoming") to block paths such as /etc or to answer with your own text.	Aún no hay puertos. Ejemplo: puerto público 8080 → tu servidor en el puerto 3000. Luego usa reglas de contenido ("solo entrante") para bloquear rutas como /etc o contestar con tu propio texto.
+reachable from the network	accesible desde la red
+Delete the port	Eliminar el puerto
+e.g. web	p. ej. web
+Public port (1024-65535)	Puerto público (1024-65535)
+Your server listens on port (at 127.0.0.1)	Tu servidor escucha en el puerto (en 127.0.0.1)
+network	red
+reachable from other devices (0.0.0.0)	accesible desde otros dispositivos (0.0.0.0)
+TLS: certificate file inside the environment (empty = no TLS)	TLS: archivo del certificado dentro del entorno (vacío = sin TLS)
+TLS: key file inside the environment	TLS: archivo de la clave dentro del entorno
+proxy	proxy
+I am behind another proxy: keep its X-Forwarded-For	Estoy detrás de otro proxy: conservar su X-Forwarded-For
+Your server must NOT also listen on the public port. With TLS here, your server receives plain HTTP and is told the original client in X-Forwarded-For / -Proto / -Host. Keys must be unencrypted PEM (RSA or EC).	Tu servidor NO debe escuchar también en el puerto público. Con TLS aquí, tu servidor recibe HTTP plano y se le indica el cliente original en X-Forwarded-For / -Proto / -Host. Las claves deben ser PEM sin cifrar (RSA o EC).
+New incoming port	Nuevo puerto entrante
+Edit incoming port	Editar puerto entrante
+The public port must be between 1024 and 65535 (Android does not let apps use lower ones).	El puerto público debe estar entre 1024 y 65535 (Android no deja a las apps usar los inferiores).
+The server port must be between 1 and 65535.	El puerto del servidor debe estar entre 1 y 65535.
+The server must listen on a different port than the public one.	El servidor debe escuchar en un puerto distinto del público.
+The address to listen on must be an IPv4 address (0.0.0.0 = all, 127.0.0.1 = this device only).	La dirección donde escuchar debe ser IPv4 (0.0.0.0 = todas, 127.0.0.1 = solo este dispositivo).
+For TLS give both the certificate file and the key file (or neither).	Para TLS da el archivo del certificado y el de la clave (o ninguno).
+Another inbound port already uses this port.	Otro puerto entrante ya usa este puerto.
+Inbound port %d could not start: %s	El puerto entrante %d no pudo iniciarse: %s
+Traffic waiting to be edited	Tráfico esperando ser editado
+A message is held.	Hay un mensaje retenido.
+Edit traffic live	Editar tráfico en vivo
+Forward all	Reenviar todo
+Stop offering	Dejar de ofrecer
+No session is running with inspection or incoming ports.	No hay ninguna sesión con inspección o puertos entrantes.
+Live editing is off (Settings > Firewall).	La edición en vivo está desactivada (Ajustes > Firewall).
+Waiting for traffic… nothing is held.	Esperando tráfico… no hay nada retenido.
+%d held · unanswered messages are refused after %d s	%d retenido(s) · los mensajes sin respuesta se rechazan tras %d s
+The body is not shown (binary or too big): it goes on unchanged.	El cuerpo no se muestra (binario o demasiado grande): sigue sin cambios.
+Forward	Reenviar
+Drop…	Descartar…
+Cannot send this: %s	No se puede enviar esto: %s
+Answer instead (status and text)	Responder en su lugar (estado y texto)
+Start with a status from 200 to 599, e.g. 404 Not found	Empieza con un estado de 200 a 599, p. ej. 404 No encontrado
+%d port(s) · changes apply at once while the environment runs	%d puerto(s) · los cambios se aplican al instante mientras el entorno funciona
+anybody on the network can connect: limit it with "Allowed clients"	cualquiera en la red puede conectarse: límitalo con «Clientes permitidos»
+Allowed clients (addresses or ranges, empty = anybody)	Clientes permitidos (direcciones o rangos, vacío = cualquiera)
+Only for these clients (incoming traffic)	Solo para estos clientes (tráfico entrante)
+Clients: %s	Clientes: %s
+Inbound ports could not start: %s	Los puertos de entrada no pudieron iniciarse: %s

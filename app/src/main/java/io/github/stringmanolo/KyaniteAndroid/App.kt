@@ -59,6 +59,12 @@ object Cfg {
     var fwMitmDecompress by BoolP("fw_mitm_decompress", true)   // show bodies decompressed (gzip, deflate, br, zstd)
     var fwMitmLogBodies by BoolP("fw_mitm_log_bodies", false)   // keep (the start of) the bodies in the log
     var fwMitmBlockQuic by BoolP("fw_mitm_block_quic", true)    // refuse UDP to port 443 so programs fall back to TCP
+    var fwInbound by BoolP("fw_inbound", false)             // listen on public ports for the servers of the environments (reverse proxy)
+    var fwIntercept by BoolP("fw_intercept", false)         // offer to edit traffic live: hold each message until the user forwards it
+    var fwInterceptResp by BoolP("fw_intercept_resp", false)    // ...also the responses, not only the requests
+    var fwInterceptSide by StrP("fw_intercept_side", "both")    // ...of "in" (arriving), "out" (leaving) or "both"
+    var fwInterceptHost by StrP("fw_intercept_host", "")        // ...only for these domains (* allowed), "" = all
+    var fwInterceptTimeout by IntP("fw_intercept_timeout", 60)  // seconds before an unanswered message is refused
     var fwNotify by BoolP("fw_notify", false)               // notifications for the questions (the window is always used when it can be)
     var fwCli by BoolP("fw_cli", false)                     // the "kyanite-firewall" command inside the environments
     var fwCliWrite by BoolP("fw_cli_write", false)          // ...may it change rules, or only read?

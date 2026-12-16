@@ -151,7 +151,8 @@ object FwLog {
     fun recordHttp(scope: String, x: io.github.stringmanolo.KyaniteAndroid.net.HttpExchange, error: String?) {
         if (!Cfg.fwLog) return
         val j = JSONObject()
-            .put("t", x.startedAt).put("op", "http").put("pid", x.conn.pid).put("exe", x.conn.exe).put("cmd", x.conn.cmd)
+            .put("t", x.startedAt).put("op", "http").put("pid", x.conn.pid).put("exe", if (x.conn.inbound) "inbound:" + x.conn.listener else x.conn.exe)
+            .put("cmd", if (x.conn.inbound) "from " + x.conn.peer else x.conn.cmd)
             .put("fam", 0).put("ip", x.conn.ip).put("port", x.conn.port).put("host", x.conn.host)
             .put("verdict", if (x.blocked) "deny" else "allow").put("by", if (x.blocked) "rule: ${x.blockReason}" else "mitm")
             .put("method", x.method).put("url", x.url()).put("status", if (x.blocked) x.blockStatus else x.status).put("tls", x.conn.tls)

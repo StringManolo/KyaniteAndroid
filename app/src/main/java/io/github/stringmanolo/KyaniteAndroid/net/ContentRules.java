@@ -16,14 +16,18 @@ import java.util.regex.PatternSyntaxException;
  * that exceeds it is skipped (and noted), so a rule can never freeze a connection.
  */
 public final class ContentRules {
-    public static final int URL = 1, HEADERS = 2, BODY = 4;
-    public static final int NOTE = 0, BLOCK = 1, REPLACE = 2;
+    /** PATH is the request target alone (path and query), also looked at after undoing %xx, "..", "//" and ";params". */
+    public static final int URL = 1, HEADERS = 2, BODY = 4, PATH = 8;
+    /** BLOCK answers instead of the server (or of the client for a response) with [Rule#status] and [Rule#message]. ADDHEADER sets the header "Name: value" in [Rule#replacement]. */
+    public static final int NOTE = 0, BLOCK = 1, REPLACE = 2, ADDHEADER = 3;
+    /** Which traffic a rule is for: every exchange, only what programs here send out, or only what arrives at our listeners. */
+    public static final int ANY = 0, OUTBOUND = 1, INBOUND = 2;
 
     public static final class Rule {
         public String id = "", title = "";
         public boolean enabled = true;
         public boolean request = true, response = false;
-        /** Bit mask of URL, HEADERS, BODY. */
+        /** Bit mask of URL, HEADERS, BODY, PATH. */
         public int target = BODY;
         public String pattern = "";
         public boolean ignoreCase = true;
@@ -34,6 +38,14 @@ public final class ContentRules {
         public String host = "", exe = "";
         /** Also look into bodies that do not look like text (images, archives...). */
         public boolean anyType = false;
+        /** ANY, OUTBOUND or INBOUND. */
+        public int side = ANY;
+        /** For BLOCK: the status of the answer (0 = 403), its text ("" = a note that the firewall blocked it) and its Content-Type ("" = text/plain). */
+        public int status = 0;
+        public String message = "", contentType = "";
+        /** Only for inbound traffic from these clients (a list of addresses/ranges, see [Cidr]); "" = any. */
+        public String client = "";
+        Cidr clients;
 
         Pattern compiled;
         String compileError;
@@ -42,6 +54,11 @@ public final class ContentRules {
         public String compile() {
             try { compiled = Pattern.compile(pattern, ignoreCase ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0); compileError = null; }
             catch (PatternSyntaxException e) { compiled = null; compileError = e.getDescription(); }
+            if (compileError == null) {
+                String ce = Cidr.check(client);
+                if (ce != null) { compiled = null; compileError = ce; }
+                else clients = client.trim().isEmpty() ? null : Cidr.parse(client);
+            }
             return compileError;
         }
     }
@@ -57,11 +74,28 @@ public final class ContentRules {
 
     private synchronized List<Rule> snapshot() { return new ArrayList<Rule>(rules); }
 
+    /** The name the exchange is for: what the program asked for, or for inbound traffic the Host the client sent. */
+    static String hostOf(HttpExchange x) {
+        if (!x.conn.inbound) return x.conn.host;
+        String h = x.reqHeaders.get("Host");
+        if (h == null || h.trim().isEmpty()) return x.conn.host;
+        h = h.trim();
+        if (h.startsWith("[")) { int e = h.indexOf(']'); return e > 0 ? h.substring(0, e + 1) : h; }
+        int c = h.lastIndexOf(':');
+        return c > 0 ? h.substring(0, c) : h;
+    }
+
     private static boolean applies(Rule r, HttpExchange x, boolean request) {
         if (!r.enabled || r.compiled == null) return false;
         if (request ? !r.request : !r.response) return false;
-        if (!r.host.isEmpty() && !r.host.equals("*") && !glob(r.host.toLowerCase(), x.conn.host.toLowerCase())) return false;
+        if (r.side == OUTBOUND && x.conn.inbound) return false;
+        if (r.side == INBOUND && !x.conn.inbound) return false;
+        if (r.clients != null) {
+            if (!x.conn.inbound || !r.clients.matches(x.conn.peerIp)) return false;
+        }
+        if (!r.host.isEmpty() && !r.host.equals("*") && !glob(r.host.toLowerCase(), hostOf(x).toLowerCase())) return false;
         if (!r.exe.isEmpty() && !r.exe.equals("*")) {
+            if (x.conn.inbound) return false;                    // a program is only known for what it sends out
             String e = x.conn.exe;
             String target = r.exe.indexOf('/') >= 0 ? e : e.substring(e.lastIndexOf('/') + 1);
             if (!glob(r.exe, target)) return false;
@@ -91,16 +125,44 @@ public final class ContentRules {
         for (Rule r : snapshot()) {
             if (!applies(r, x, request)) continue;
             try {
+                boolean matched = false;
                 if ((r.target & URL) != 0 && request && x.method != null) {
-                    if (hit(r, x, "url", x.url())) { if (r.action == REPLACE) x.target = replace(r, x.target); }
+                    if (hit(r, x, "url", x.url())) { matched = true; if (r.action == REPLACE) x.target = replace(r, x.target); }
                     if (x.blocked) return;
                 }
-                if ((r.target & HEADERS) != 0) { applyHeaders(r, x, request); if (x.blocked) return; }
-                if ((r.target & BODY) != 0) { applyBody(r, x, request); if (x.blocked) return; }
+                if ((r.target & PATH) != 0 && request && x.method != null) {
+                    String raw = x.target, norm = normalizePath(raw);
+                    boolean h = hit(r, x, "path", raw);
+                    if (!h && !x.blocked && !norm.equals(raw)) h = hit(r, x, "path (as the server reads it: " + norm + ")", norm);
+                    if (h) { matched = true; if (r.action == REPLACE) x.target = replace(r, x.target); }
+                    if (x.blocked) return;
+                }
+                if ((r.target & HEADERS) != 0) { matched |= applyHeaders(r, x, request); if (x.blocked) return; }
+                if ((r.target & BODY) != 0) { matched |= applyBody(r, x, request); if (x.blocked) return; }
+                if (matched && r.action == ADDHEADER) addHeader(r, x, request);
             } catch (RuntimeException e) {
                 x.notes.add("rule \"" + label(r) + "\" skipped: " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * What the rules would do with a request that looks like this (nothing is sent anywhere): used to try rules out before relying on them.
+     * Returns the lines of what happened, ending with the verdict.
+     */
+    public List<String> test(boolean inbound, String clientIp, String host, String method, String target, String headerLines, String body) {
+        ConnInfo ci = new ConnInfo();
+        ci.inbound = inbound; ci.peerIp = clientIp == null ? "" : clientIp; ci.peer = ci.peerIp; ci.host = host == null ? "" : host;
+        HttpExchange x = new HttpExchange(0, ci);
+        x.method = method; x.target = target; x.version = "HTTP/1.1";
+        if (host != null && !host.isEmpty()) x.reqHeaders.set("Host", host);
+        if (headerLines != null) for (String l : headerLines.split("\\r?\\n")) { int c = l.indexOf(':'); if (c > 0) x.reqHeaders.set(l.substring(0, c).trim(), l.substring(c + 1).trim()); }
+        if (body != null && !body.isEmpty()) x.setReqBody(body.getBytes());
+        apply(x, true);
+        List<String> out = new ArrayList<String>(x.notes);
+        if (x.blocked) out.add("=> BLOCKED with " + x.blockStatus + " by \"" + x.blockReason + "\"");
+        else out.add("=> passes" + (x.notes.isEmpty() ? " (no rule matched)" : ""));
+        return out;
     }
 
     private static String label(Rule r) { return r.title.isEmpty() ? r.id : r.title; }
@@ -112,7 +174,9 @@ public final class ContentRules {
         if (r.action == BLOCK) {
             x.blocked = true;
             x.blockReason = label(r);
-            x.blockBody = "Blocked by the Kyanite firewall: rule \"" + label(r) + "\".\n";
+            x.blockStatus = r.status >= 200 && r.status <= 599 ? r.status : 403;
+            x.blockBody = r.message.isEmpty() ? "Blocked by the Kyanite firewall: rule \"" + label(r) + "\".\n" : r.message;
+            x.blockContentType = r.contentType;
         }
         return true;
     }
@@ -124,40 +188,95 @@ public final class ContentRules {
         return m.replaceAll(r.replacement);
     }
 
-    private static void applyHeaders(Rule r, HttpExchange x, boolean request) {
+    private static void addHeader(Rule r, HttpExchange x, boolean request) {
+        int c = r.replacement.indexOf(':');
+        if (c <= 0) { x.notes.add("rule \"" + label(r) + "\" needs a header as \"Name: value\""); return; }
+        String name = r.replacement.substring(0, c).trim(), value = r.replacement.substring(c + 1).trim();
+        if (name.isEmpty() || name.matches(".*[\\s\\r\\n].*") || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0) { x.notes.add("rule \"" + label(r) + "\": not a valid header"); return; }
+        (request ? x.reqHeaders : x.respHeaders).set(name, value);
+        x.notes.add("rule \"" + label(r) + "\" set the header " + name);
+    }
+
+    private static boolean applyHeaders(Rule r, HttpExchange x, boolean request) {
         Headers h = request ? x.reqHeaders : x.respHeaders;
         Headers out = new Headers();
-        boolean changed = false;
+        boolean changed = false, matched = false;
         for (int i = 0; i < h.size(); i++) {
             String line = h.name(i) + ": " + h.value(i);
-            if (hit(r, x, "header " + h.name(i), line) && r.action == REPLACE) {
+            boolean m = hit(r, x, "header " + h.name(i), line);
+            matched |= m;
+            if (m && r.action == REPLACE) {
                 String nl = replace(r, line);
                 int c = nl.indexOf(':');
                 changed = true;
                 if (c > 0) out.add(nl.substring(0, c).trim(), nl.substring(c + 1).trim());          // a replaced header; an empty result removes it
             } else out.add(h.name(i), h.value(i));
-            if (x.blocked) return;
+            if (x.blocked) return matched;
         }
         if (changed) { if (request) x.reqHeaders = out; else x.respHeaders = out; }
+        return matched;
     }
 
-    private static void applyBody(Rule r, HttpExchange x, boolean request) {
+    private static boolean applyBody(Rule r, HttpExchange x, boolean request) {
         Headers h = request ? x.reqHeaders : x.respHeaders;
-        if (!r.anyType && !HttpExchange.textual(h)) return;
+        if (!r.anyType && !HttpExchange.textual(h)) return false;
         byte[] body = request ? x.reqBody : x.respBody;
-        if (body.length == 0) return;
+        if (body.length == 0) return false;
         boolean partial = request ? x.reqBodyPartial : x.respBodyPartial;
         String cs = HttpExchange.charsetOf(h, "UTF-8");
         String text;
         try { text = new String(body, cs); } catch (UnsupportedEncodingException e) { text = new String(body); }
-        if (!hit(r, x, "body", text) || r.action != REPLACE) return;
-        if (partial) { x.notes.add("rule \"" + label(r) + "\" could not change the body: it was too big to hold"); return; }
+        if (!hit(r, x, "body", text)) return false;
+        if (r.action != REPLACE) return true;
+        if (partial) { x.notes.add("rule \"" + label(r) + "\" could not change the body: it was too big to hold"); return true; }
         String nt = replace(r, text);
-        if (nt.equals(text)) return;
+        if (nt.equals(text)) return true;
         byte[] nb;
         try { nb = nt.getBytes(cs); } catch (UnsupportedEncodingException e) { nb = nt.getBytes(); }
         if (request) x.setReqBody(nb); else x.setRespBody(nb);
         x.notes.add("rule \"" + label(r) + "\" changed the body");
+        return true;
+    }
+
+    /**
+     * The path as a server will most likely read it: query kept apart, %xx undone (up to three times, for "%2565"), "\\" as "/",
+     * ";params" dropped from every segment, "//" and "/./" collapsed, ".." resolved. A rule that blocks "/etc" must not be passed by
+     * "/%65tc", "/a/../etc" or "//etc".
+     */
+    static String normalizePath(String target) {
+        String q = "", p = target;
+        int i = p.indexOf('?');
+        if (i >= 0) { q = p.substring(i); p = p.substring(0, i); }
+        if (p.startsWith("http://") || p.startsWith("https://")) { int s = p.indexOf('/', p.indexOf("//") + 2); p = s < 0 ? "/" : p.substring(s); }
+        for (int n = 0; n < 3; n++) { String d = pctDecode(p); if (d.equals(p)) break; p = d; }
+        p = p.replace('\\', '/').replace("\0", "");
+        List<String> out = new ArrayList<String>();
+        for (String seg : p.split("/", -1)) {
+            int sc = seg.indexOf(';');
+            if (sc >= 0) seg = seg.substring(0, sc);
+            if (seg.isEmpty() || seg.equals(".")) continue;
+            if (seg.equals("..")) { if (!out.isEmpty()) out.remove(out.size() - 1); continue; }
+            out.add(seg);
+        }
+        StringBuilder sb = new StringBuilder("/");
+        for (int k = 0; k < out.size(); k++) { if (k > 0) sb.append('/'); sb.append(out.get(k)); }
+        if (!out.isEmpty() && p.endsWith("/")) sb.append('/');
+        return sb.append(q).toString();
+    }
+
+    private static String pctDecode(String s) {
+        if (s.indexOf('%') < 0) return s;
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        try {
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (c == '%' && i + 2 < s.length() && Character.digit(s.charAt(i + 1), 16) >= 0 && Character.digit(s.charAt(i + 2), 16) >= 0) {
+                    o.write(Character.digit(s.charAt(i + 1), 16) * 16 + Character.digit(s.charAt(i + 2), 16));
+                    i += 2;
+                } else o.write(String.valueOf(c).getBytes("UTF-8"));
+            }
+            return o.toString("UTF-8");
+        } catch (java.io.IOException e) { return s; }
     }
 
     // ------------------------------------------------------------------ pieces

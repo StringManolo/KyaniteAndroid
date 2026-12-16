@@ -34,6 +34,8 @@ public final class HttpExchange {
     public int blockStatus = 403;
     public String blockBody = "Blocked by the Kyanite firewall.\n";
     public String blockReason = "";
+    /** Content-Type of the answer given for a blocked exchange; "" = text/plain. */
+    public String blockContentType = "";
 
     /** Free text from the hooks about what they did with this exchange (rules that matched, what was changed). */
     public final List<String> notes = new ArrayList<String>();

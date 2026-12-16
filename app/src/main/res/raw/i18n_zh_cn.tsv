@@ -575,3 +575,84 @@ Choose where to look: url, headers or body.	请选择查找范围：url、头部
 Note	提示
 Block	拦截
 Replace	替换
+Incoming traffic (servers)	入站流量（服务器）
+Open ports for the servers of the environments	为各环境的服务器开放端口
+Kyanite listens on a public port and passes what arrives to your server, which listens on another port of this device. Content rules (set to "only incoming") can block paths such as /etc, change requests and answers, or reply with your own text, and live editing can hold requests. Works without the firewall questions. With a certificate and key of your server, HTTPS is opened here too.	Kyanite 在公开端口上监听，并把收到的内容交给在本设备另一个端口上监听的服务器。内容规则（设为“仅入站”）可以拦截 /etc 之类的路径、修改请求和响应或用你自己的文字回复，实时编辑可以暂扣请求。无需防火墙的询问即可使用。提供服务器的证书和密钥后，这里也会处理 HTTPS。
+Incoming ports…	入站端口…
+Live editing of traffic	实时编辑流量
+Offer to edit traffic live (like an intercepting proxy)	提供实时编辑流量（类似拦截代理）
+Each message that matches is held: a notification and an editor screen let you change it as raw HTTP, forward it or drop it with your own answer. The program (or the client of your server) waits meanwhile; an unanswered message is refused. Needs "Inspect HTTP and HTTPS traffic" or incoming ports.	每条匹配的消息都会被暂扣：通知和编辑界面可让你以原始 HTTP 修改、转发，或用自己的回复丢弃。期间程序（或你服务器的客户端）会等待；无人回应的消息会被拒绝。需要开启“检查 HTTP 和 HTTPS 流量”或入站端口。
+Also hold the responses (not only the requests)	同时暂扣响应（不只是请求）
+Which traffic	哪些流量
+Incoming and outgoing	入站和出站
+Only incoming (to my servers)	仅入站（发往我的服务器）
+Only outgoing (from programs)	仅出站（来自程序）
+Only for these domains: %s   ·   refuse after %d s	仅限这些域名：%s   ·   %d 秒后拒绝
+Choose the domains	选择域名
+Domains to hold (empty = all)	要暂扣的域名（留空 = 全部）
+Change the time before refusing	更改拒绝前的等待时间
+Seconds	秒
+Choose between 5 and 600 seconds.	请选择 5 到 600 秒。
+Open the editor	打开编辑器
+Header	请求头
+Replace with (Replace: $1 = group 1) · or the header to set (Header)	替换为（替换：$1 = 第 1 组）· 或要设置的头（请求头）
+text, or  X-Frame-Options: DENY	文本，或  X-Frame-Options: DENY
+Answer of a Block: status	拦截的响应：状态码
+Answer of a Block: text	拦截的响应：文本
+empty = a note from the firewall	留空 = 防火墙的提示
+Answer of a Block: Content-Type	拦截的响应：Content-Type
+path	路径
+(safe against %65tc, .. and //)	（可防 %65tc、.. 和 //）
+Traffic	流量
+Any traffic	任何流量
+Only what programs here send out	仅限此处程序发出的流量
+Only what arrives at an incoming port	仅限到达入站端口的流量
+Choose where to look: url, path, headers or body.	请选择查找位置：url、路径、请求头或正文。
+The status must be a number from 200 to 599.	状态码必须是 200 到 599 的数字。
+For Header write the header as  Name: value	选择“请求头”时，请按  名称: 值  的格式填写
+Incoming ports	入站端口
++ Port	+ 端口
+Off: turn on "Incoming traffic" in Settings > Firewall for these ports to open.	已关闭：请在 设置 > 防火墙 中开启“入站流量”以开放这些端口。
+No ports yet. Example: public port 8080 → your server on port 3000. Then use content rules ("only incoming") to block paths such as /etc or to answer with your own text.	还没有端口。例如：公开端口 8080 → 你的服务器端口 3000。然后用内容规则（“仅入站”）拦截 /etc 之类的路径，或用自己的文字回复。
+reachable from the network	可从网络访问
+Delete the port	删除端口
+e.g. web	例如 web
+Public port (1024-65535)	公开端口（1024-65535）
+Your server listens on port (at 127.0.0.1)	你的服务器监听的端口（在 127.0.0.1）
+network	网络
+reachable from other devices (0.0.0.0)	其他设备可访问 (0.0.0.0)
+TLS: certificate file inside the environment (empty = no TLS)	TLS：环境内的证书文件（留空 = 不使用 TLS）
+TLS: key file inside the environment	TLS：环境内的密钥文件
+proxy	代理
+I am behind another proxy: keep its X-Forwarded-For	我在另一个代理之后：保留其 X-Forwarded-For
+Your server must NOT also listen on the public port. With TLS here, your server receives plain HTTP and is told the original client in X-Forwarded-For / -Proto / -Host. Keys must be unencrypted PEM (RSA or EC).	你的服务器不应同时监听公开端口。在此处启用 TLS 后，服务器收到的是明文 HTTP，并通过 X-Forwarded-For / -Proto / -Host 得知原始客户端。密钥必须是未加密的 PEM（RSA 或 EC）。
+New incoming port	新建入站端口
+Edit incoming port	编辑入站端口
+The public port must be between 1024 and 65535 (Android does not let apps use lower ones).	公开端口必须在 1024 到 65535 之间（Android 不允许应用使用更低的端口）。
+The server port must be between 1 and 65535.	服务器端口必须在 1 到 65535 之间。
+The server must listen on a different port than the public one.	服务器必须监听与公开端口不同的端口。
+The address to listen on must be an IPv4 address (0.0.0.0 = all, 127.0.0.1 = this device only).	监听地址必须是 IPv4 地址（0.0.0.0 = 全部，127.0.0.1 = 仅本设备）。
+For TLS give both the certificate file and the key file (or neither).	使用 TLS 时请同时提供证书文件和密钥文件（或都不提供）。
+Another inbound port already uses this port.	另一个入站端口已在使用此端口。
+Inbound port %d could not start: %s	入站端口 %d 无法启动：%s
+Traffic waiting to be edited	等待编辑的流量
+A message is held.	有一条消息被暂扣。
+Edit traffic live	实时编辑流量
+Forward all	全部转发
+Stop offering	停止提供
+No session is running with inspection or incoming ports.	没有启用检查或入站端口的会话。
+Live editing is off (Settings > Firewall).	实时编辑已关闭（设置 > 防火墙）。
+Waiting for traffic… nothing is held.	等待流量…没有被暂扣的内容。
+%d held · unanswered messages are refused after %d s	已暂扣 %d 条 · 无人回应的消息将在 %d 秒后被拒绝
+The body is not shown (binary or too big): it goes on unchanged.	不显示正文（二进制或过大）：将原样发送。
+Forward	转发
+Drop…	丢弃…
+Cannot send this: %s	无法发送：%s
+Answer instead (status and text)	改为回复（状态码和文本）
+Start with a status from 200 to 599, e.g. 404 Not found	请以 200 到 599 的状态码开头，例如 404 Not found
+%d port(s) · changes apply at once while the environment runs	%d 个端口 · 环境运行时更改立即生效
+anybody on the network can connect: limit it with "Allowed clients"	网络中任何人都可连接：请用“允许的客户端”加以限制
+Allowed clients (addresses or ranges, empty = anybody)	允许的客户端（地址或范围，留空 = 任何人）
+Only for these clients (incoming traffic)	仅适用于这些客户端（入站流量）
+Clients: %s	客户端：%s
+Inbound ports could not start: %s	入站端口无法启动：%s

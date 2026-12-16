@@ -777,6 +777,38 @@ class SettingsActivity : Activity() {
             ui.button(p, "Content rules…", 4) { fwPick(2) }
         }
 
+        ui.header(p, "Incoming traffic (servers)")
+        ui.check(p, "Open ports for the servers of the environments", Cfg.fwInbound) { Cfg.fwInbound = it; Firewall.reloadListeners(); show("fw") }
+        ui.note(p, "Kyanite listens on a public port and passes what arrives to your server, which listens on another port of this device. Content rules (set to \"only incoming\") can block paths such as /etc, change requests and answers, or reply with your own text, and live editing can hold requests. Works without the firewall questions. With a certificate and key of your server, HTTPS is opened here too.")
+        if (Cfg.fwInbound) {
+            Firewall.notice?.let { ui.note(p, "✗ $it", 8) }
+            ui.button(p, "Incoming ports…", 4) { fwPick(3) }
+            ui.button(p, "Content rules…", 4) { fwPick(2) }
+        }
+
+        ui.header(p, "Live editing of traffic")
+        ui.check(p, "Offer to edit traffic live (like an intercepting proxy)", Cfg.fwIntercept) { Cfg.fwIntercept = it; Firewall.reloadIntercept(); show("fw") }
+        ui.note(p, "Each message that matches is held: a notification and an editor screen let you change it as raw HTTP, forward it or drop it with your own answer. The program (or the client of your server) waits meanwhile; an unanswered message is refused. Needs \"Inspect HTTP and HTTPS traffic\" or incoming ports.")
+        if (Cfg.fwIntercept) {
+            ui.check(p, "Also hold the responses (not only the requests)", Cfg.fwInterceptResp) { Cfg.fwInterceptResp = it; Firewall.reloadIntercept() }
+            val sides = listOf("both", "in", "out")
+            ui.label(p, "Which traffic")
+            ui.spinner(p, listOf(L.t("Incoming and outgoing"), L.t("Only incoming (to my servers)"), L.t("Only outgoing (from programs)")),
+                sides.indexOf(Cfg.fwInterceptSide).coerceAtLeast(0)) { Cfg.fwInterceptSide = sides[it]; Firewall.reloadIntercept() }
+            ui.note(p, L.f("Only for these domains: %s   ·   refuse after %d s", Cfg.fwInterceptHost.ifEmpty { "*" }, Cfg.fwInterceptTimeout), 8)
+            ui.button(p, "Choose the domains", 4) {
+                ui.prompt("Domains to hold (empty = all)", "*.example.com", Cfg.fwInterceptHost) { v -> Cfg.fwInterceptHost = v.trim(); Firewall.reloadIntercept(); show("fw") }
+            }
+            ui.button(p, "Change the time before refusing", 4) {
+                ui.prompt("Seconds", "5-600", Cfg.fwInterceptTimeout.toString()) { v ->
+                    val n = v.trim().toIntOrNull()
+                    if (n == null || n < 5 || n > 600) ui.toast("Choose between 5 and 600 seconds.")
+                    else { Cfg.fwInterceptTimeout = n; Firewall.reloadIntercept(); show("fw") }
+                }
+            }
+            ui.button(p, "Open the editor", 4) { expectReturn = true; startActivity(Intent(this, FirewallInterceptActivity::class.java)) }
+        }
+
         ui.header(p, "Rules and log of an environment")
         ui.button(p, "Rules…", 4) { fwPick(0) }
         ui.button(p, "Connection log…", 4) { fwPick(1) }
@@ -865,6 +897,7 @@ class SettingsActivity : Activity() {
             val cls = when (kind) {
                 0 -> FirewallRulesActivity::class.java
                 2 -> FirewallContentRulesActivity::class.java
+                3 -> FirewallListenersActivity::class.java
                 else -> FirewallLogActivity::class.java
             }
             startActivity(Intent(this, cls).putExtra("scope", sc[i].first).putExtra("name", sc[i].second))

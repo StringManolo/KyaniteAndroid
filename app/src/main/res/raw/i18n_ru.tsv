@@ -575,3 +575,84 @@ Choose where to look: url, headers or body.	Выберите, где искат�
 Note	Заметить
 Block	Блокировать
 Replace	Заменить
+Incoming traffic (servers)	Входящий трафик (серверы)
+Open ports for the servers of the environments	Открывать порты для серверов сред
+Kyanite listens on a public port and passes what arrives to your server, which listens on another port of this device. Content rules (set to "only incoming") can block paths such as /etc, change requests and answers, or reply with your own text, and live editing can hold requests. Works without the firewall questions. With a certificate and key of your server, HTTPS is opened here too.	Kyanite слушает публичный порт и передаёт пришедшее вашему серверу, который слушает другой порт этого устройства. Правила содержимого (с «только входящий») могут блокировать пути вроде /etc, менять запросы и ответы или отвечать вашим текстом, а живое редактирование может удерживать запросы. Работает без вопросов брандмауэра. С сертификатом и ключом вашего сервера здесь открывается и HTTPS.
+Incoming ports…	Входящие порты…
+Live editing of traffic	Живое редактирование трафика
+Offer to edit traffic live (like an intercepting proxy)	Предлагать редактировать трафик вживую (как перехватывающий прокси)
+Each message that matches is held: a notification and an editor screen let you change it as raw HTTP, forward it or drop it with your own answer. The program (or the client of your server) waits meanwhile; an unanswered message is refused. Needs "Inspect HTTP and HTTPS traffic" or incoming ports.	Каждое подходящее сообщение удерживается: уведомление и экран редактора позволяют изменить его как сырой HTTP, переслать или отбросить своим ответом. Пока программа (или клиент вашего сервера) ждёт; сообщение без ответа отклоняется. Нужна «Проверка HTTP и HTTPS» или входящие порты.
+Also hold the responses (not only the requests)	Удерживать и ответы (не только запросы)
+Which traffic	Какой трафик
+Incoming and outgoing	Входящий и исходящий
+Only incoming (to my servers)	Только входящий (к моим серверам)
+Only outgoing (from programs)	Только исходящий (от программ)
+Only for these domains: %s   ·   refuse after %d s	Только для этих доменов: %s   ·   отклонять через %d с
+Choose the domains	Выбрать домены
+Domains to hold (empty = all)	Домены для удержания (пусто = все)
+Change the time before refusing	Изменить время до отклонения
+Seconds	Секунды
+Choose between 5 and 600 seconds.	Выберите от 5 до 600 секунд.
+Open the editor	Открыть редактор
+Header	Заголовок
+Replace with (Replace: $1 = group 1) · or the header to set (Header)	Заменить на (Заменить: $1 = группа 1) · или заголовок для установки (Заголовок)
+text, or  X-Frame-Options: DENY	текст или  X-Frame-Options: DENY
+Answer of a Block: status	Ответ блокировки: статус
+Answer of a Block: text	Ответ блокировки: текст
+empty = a note from the firewall	пусто = сообщение брандмауэра
+Answer of a Block: Content-Type	Ответ блокировки: Content-Type
+path	путь
+(safe against %65tc, .. and //)	(устойчиво к %65tc, .. и //)
+Traffic	Трафик
+Any traffic	Любой трафик
+Only what programs here send out	Только то, что отправляют программы здесь
+Only what arrives at an incoming port	Только то, что приходит на входящий порт
+Choose where to look: url, path, headers or body.	Выберите, где искать: url, путь, заголовки или тело.
+The status must be a number from 200 to 599.	Статус должен быть числом от 200 до 599.
+For Header write the header as  Name: value	Для «Заголовок» напишите заголовок как  Имя: значение
+Incoming ports	Входящие порты
++ Port	+ Порт
+Off: turn on "Incoming traffic" in Settings > Firewall for these ports to open.	Выключено: включите «Входящий трафик» в Настройки > Брандмауэр, чтобы эти порты открылись.
+No ports yet. Example: public port 8080 → your server on port 3000. Then use content rules ("only incoming") to block paths such as /etc or to answer with your own text.	Портов пока нет. Пример: публичный порт 8080 → ваш сервер на порту 3000. Затем используйте правила содержимого («только входящий»), чтобы блокировать пути вроде /etc или отвечать своим текстом.
+reachable from the network	доступен из сети
+Delete the port	Удалить порт
+e.g. web	напр. web
+Public port (1024-65535)	Публичный порт (1024-65535)
+Your server listens on port (at 127.0.0.1)	Ваш сервер слушает порт (на 127.0.0.1)
+network	сеть
+reachable from other devices (0.0.0.0)	доступен с других устройств (0.0.0.0)
+TLS: certificate file inside the environment (empty = no TLS)	TLS: файл сертификата внутри среды (пусто = без TLS)
+TLS: key file inside the environment	TLS: файл ключа внутри среды
+proxy	прокси
+I am behind another proxy: keep its X-Forwarded-For	Я за другим прокси: сохранять его X-Forwarded-For
+Your server must NOT also listen on the public port. With TLS here, your server receives plain HTTP and is told the original client in X-Forwarded-For / -Proto / -Host. Keys must be unencrypted PEM (RSA or EC).	Ваш сервер НЕ должен слушать и публичный порт. С TLS здесь ваш сервер получает обычный HTTP, а исходного клиента узнаёт из X-Forwarded-For / -Proto / -Host. Ключи — PEM без шифрования (RSA или EC).
+New incoming port	Новый входящий порт
+Edit incoming port	Изменить входящий порт
+The public port must be between 1024 and 65535 (Android does not let apps use lower ones).	Публичный порт должен быть от 1024 до 65535 (Android не позволяет приложениям использовать меньшие).
+The server port must be between 1 and 65535.	Порт сервера должен быть от 1 до 65535.
+The server must listen on a different port than the public one.	Сервер должен слушать порт, отличный от публичного.
+The address to listen on must be an IPv4 address (0.0.0.0 = all, 127.0.0.1 = this device only).	Адрес для прослушивания должен быть IPv4 (0.0.0.0 = все, 127.0.0.1 = только это устройство).
+For TLS give both the certificate file and the key file (or neither).	Для TLS укажите и файл сертификата, и файл ключа (или ни одного).
+Another inbound port already uses this port.	Другой входящий порт уже использует этот порт.
+Inbound port %d could not start: %s	Входящий порт %d не удалось запустить: %s
+Traffic waiting to be edited	Трафик ждёт редактирования
+A message is held.	Сообщение удержано.
+Edit traffic live	Редактирование трафика вживую
+Forward all	Переслать все
+Stop offering	Прекратить предлагать
+No session is running with inspection or incoming ports.	Нет сеанса с проверкой или входящими портами.
+Live editing is off (Settings > Firewall).	Живое редактирование выключено (Настройки > Брандмауэр).
+Waiting for traffic… nothing is held.	Ожидание трафика… ничего не удержано.
+%d held · unanswered messages are refused after %d s	Удержано: %d · сообщения без ответа отклоняются через %d с
+The body is not shown (binary or too big): it goes on unchanged.	Тело не показано (двоичное или слишком большое): уйдёт без изменений.
+Forward	Переслать
+Drop…	Отбросить…
+Cannot send this: %s	Это нельзя отправить: %s
+Answer instead (status and text)	Ответить вместо этого (статус и текст)
+Start with a status from 200 to 599, e.g. 404 Not found	Начните со статуса от 200 до 599, напр. 404 Not found
+%d port(s) · changes apply at once while the environment runs	Портов: %d · изменения применяются сразу, пока среда работает
+anybody on the network can connect: limit it with "Allowed clients"	подключиться может любой в сети: ограничьте через «Разрешённые клиенты»
+Allowed clients (addresses or ranges, empty = anybody)	Разрешённые клиенты (адреса или диапазоны, пусто = любые)
+Only for these clients (incoming traffic)	Только для этих клиентов (входящий трафик)
+Clients: %s	Клиенты: %s
+Inbound ports could not start: %s	Входящие порты не удалось запустить: %s

@@ -55,6 +55,39 @@ object Firewall {
     /** The content rules were edited: the running session uses the new ones. */
     fun reloadContentRules() { mitm?.reloadRules() }
 
+    /** What the running session was started with, so the inbound ports can be opened later if they are turned on while it runs. */
+    @Volatile private var runApp: Context? = null
+    @Volatile private var runScope: String? = null
+    @Volatile private var runRoot: java.io.File? = null
+
+    /** The inbound ports were edited (or switched on or off): the running session opens and closes them to match, now. */
+    fun reloadListeners() {
+        // creating the proxy the first time can take a moment (the certificate authority): not on the screen's thread
+        if (mitm == null) Thread({ reloadListenersNow() }, "kyanite-fw-reload").apply { isDaemon = true }.start() else reloadListenersNow()
+    }
+
+    @Synchronized private fun reloadListenersNow() {
+        var m = mitm
+        if (m == null && Cfg.fwInbound) {
+            val a = runApp; val s = runScope
+            if (a != null && s != null) {
+                try {
+                    m = FirewallMitm(a, s).also { it.start(runRoot) }
+                    mitm = m
+                } catch (t: Throwable) {
+                    notice = L.f("Inbound ports could not start: %s", t.message ?: t.javaClass.simpleName)
+                }
+            }
+        }
+        m?.applyListeners()
+    }
+
+    /** The live-editing settings changed. */
+    fun reloadIntercept() { mitm?.configureIntercept() }
+
+    /** The live-editing queue of the running session, or null if inspection and inbound ports are both off. */
+    fun intercept(): io.github.stringmanolo.KyaniteAndroid.net.Intercept? = mitm?.intercept
+
     /** One prompter for everything that needs to ask the user, so questions never overlap. */
     @Synchronized fun prompter(ctx: Context): FirewallPrompter =
         prompter ?: FirewallPrompter(ctx.applicationContext).also { prompter = it }
@@ -64,17 +97,20 @@ object Firewall {
         stop()
         notice = null
         val app = ctx.applicationContext
+        runApp = app; runScope = scope; runRoot = rootDir
         var fw: String? = null
         var cs: String? = null
         var ca: Pair<java.io.File, java.io.File>? = null
         try {
+            // inspection of what the programs send out needs the firewall; the ports for servers do not
+            val inspect = Cfg.fwEnabled && Cfg.fwMitm
+            if (inspect || Cfg.fwInbound) {
+                val m = FirewallMitm(app, scope)
+                m.start(rootDir)
+                mitm = m
+                if (inspect && rootDir != null) ca = FwCa.guestFiles(app, rootDir)
+            }
             if (Cfg.fwEnabled) {
-                if (Cfg.fwMitm) {
-                    val m = FirewallMitm(app, scope)
-                    m.start()
-                    mitm = m
-                    if (rootDir != null) ca = FwCa.guestFiles(app, rootDir)
-                }
                 if (Cfg.fwDns) {
                     val d = FirewallDns(app, scope)
                     d.start()
@@ -103,6 +139,7 @@ object Firewall {
         ctl?.stop(); ctl = null
         dns?.stop(); dns = null
         mitm?.stop(); mitm = null
+        runApp = null; runScope = null; runRoot = null
         prompter?.shutdown(); prompter = null
     }
 }
@@ -238,7 +275,7 @@ class FirewallEngine(
             Firewall.notice = L.t("This proot is too old to redirect name lookups: update proot-firewall (v0.0.3 or newer). Domains are not shown until then.")
         }
         // HTTP and HTTPS go through the inspection proxy (TCP only: UDP to these ports is QUIC, which cannot be inspected)
-        if (verdict == FwVerdict.ALLOW && mitm != null && !lookup && !isLoopback(req.ip) && FwMatch.ports(Cfg.fwMitmPorts, req.port)) {
+        if (verdict == FwVerdict.ALLOW && mitm != null && Cfg.fwMitm && !lookup && !isLoopback(req.ip) && FwMatch.ports(Cfg.fwMitmPorts, req.port)) {
             if (req.op == "connect") {
                 if (redirects) return FwDecision(verdict, mitm.aliasFor(req), mitm.port)
                 Firewall.notice = L.t("This proot is too old to redirect connections: update proot-firewall. HTTP and HTTPS are not inspected until then.")

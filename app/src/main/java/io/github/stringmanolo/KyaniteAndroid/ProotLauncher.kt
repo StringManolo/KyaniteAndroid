@@ -16,7 +16,7 @@ object ProotLauncher {
         fwScope: String? = null
     ): TerminalSession {
         // Firewall: if it cannot be set up the session does not start (fail closed), it never runs unprotected.
-        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli)) Firewall.start(ctx, fwScope, rootDir) else null
+        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli || Cfg.fwInbound)) Firewall.start(ctx, fwScope, rootDir) else null
         val lib = Paths.nativeLibDir(ctx)
         val root = rootDir.absolutePath
         val tmp = Paths.tmpDir(ctx).apply { mkdirs() }

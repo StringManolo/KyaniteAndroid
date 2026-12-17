@@ -13,15 +13,17 @@ Fork of [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Andr
 
 📱 **[Download Kyanite for Android](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)**
 
-- Kyanite runs under **proot** (the `termux/proot` fork), not inside a Termux-style prefix.
+- Kyanite runs under **proot** (our fork, [proot-firewall](https://github.com/StringManolo/proot-firewall)), not inside a Termux-style prefix.
 - The Kyanite rootfs is the signed `kyanite-rootfs-aarch64.tar.xz` from the Kyanite releases, shipped inside the APK
   (about 8 MB). The CI verifies its SHA-256 and its Ed25519 signature before packaging it (see Build).
 - Software installed afterwards comes from `kpkg` / `apt` inside Kyanite; the app itself does not care what is in the rootfs.
-- Terminal emulation reuses Termux's `terminal-emulator` / `terminal-view`, with an extra-keys bar (ESC, TAB, CTRL, ALT, HOME, END, PGUP, PGDN, arrows; tap a modifier = one-shot, long-press = lock).
+- Terminal emulation reuses Termux's `terminal-emulator` / `terminal-view`, built from [our fork](https://github.com/StringManolo/termux-app) (which fixes freezes when pasting large texts), with an extra-keys bar (ESC, TAB, CTRL, ALT, HOME, END, PGUP, PGDN, arrows; tap a modifier = one-shot, long-press = lock).
 - `targetSdk 28` on purpose: newer targets cannot exec binaries from the app's data directory (W^X).
+- A built-in **firewall** (2.0, in preview): per-connection questions, DNS names, HTTP/HTTPS inspection and ports for your servers. See [Firewall](#firewall-20-preview).
+
 ## First run, environments and modes (⚙ button, always available)
 
-Nothing is installed or started until you choose. The first launch opens the settings screen.
+On the first launch of a new installation, the bundled Kyanite is installed as a system and started in **System + Normal** mode. This happens only once: if you delete that system later, nothing is installed again. If you had already configured the app, your choice is kept.
 
 |            | **Normal**                            | **Ephemeral**                                  | **VM**                                           |
 |------------|---------------------------------------|------------------------------------------------|--------------------------------------------------|
@@ -31,7 +33,7 @@ Nothing is installed or started until you choose. The first launch opens the set
 **Modes never interfere with each other's storage**
 
 - Each **system** lives in `files/systems/<id>/` and is written only by System + Normal while it is the selected one.
-  Systems are created, imported or downloaded explicitly in Settings > Systems; nothing is installed automatically.
+  Apart from the one on first launch, systems are created, imported or downloaded explicitly in Settings > Systems.
 - `LiveCD persistence` (`files/systems/livecd/`) is written only by LiveCD + Normal.
 - Ephemeral uses `files/eph/*` and wipes it on exit (and on the next launch if the app was killed).
 - VM writes nothing to disk. System + Ephemeral/VM only *read* the installed System and refuse to run if it is
@@ -46,6 +48,36 @@ rootfs over a virtio-console port into a tmpfs. Much slower than proot; pick RAM
 VM mode is optional at build time (`with-vm` in the workflow); the settings screen says what is missing if it is
 unavailable and shows a diagnostics block.
 
+## Firewall (2.0 preview)
+
+The firewall works in **System** and **LiveCD** sessions under proot, not in VM mode. It is off by default. Settings are in Settings > Firewall, and most apply from the next session start.
+
+### Connections and rules
+
+- **Ask before every network connection:** programs wait while you answer. You can allow or deny once, or save a rule. With no matching rule the app asks, allows or denies, as you choose.
+- **Rules per environment**, by program, IP address or range, domain and port, organized in groups. The first matching rule wins. They can be imported and exported as JSON.
+- **Names (local DNS):** shows the domain next to each address and lets rules use domains. Lookups made over HTTPS (DoH) or another port are not seen.
+- **Connection log:** optional, encrypted by default.
+- Local connections (`127.0.0.1`, `::1`) are allowed without asking by default.
+
+To show the question over other apps, allow **Display over other apps**.
+
+### HTTP and HTTPS inspection
+
+Optional. A proxy inside the app reads HTTPS with a certificate authority that Kyanite creates. It is added to the certificate bundle of the session, which covers tools such as `curl`, `wget`, `git`, `apt`, `pip` and Node. It does not cover programs with their own certificate list (Go, Java, Firefox) or that pin certificates: their connections are refused.
+
+Content rules use regular expressions on the URL, path, headers or body, and can note, block, replace or set a header. You can also hold messages and edit them live. Only HTTP/1.x is understood.
+
+**Bodies kept in the log can contain passwords and personal data.** That option is off by default.
+
+### Ports for your servers
+
+Kyanite can listen on a public port and forward to a server running inside an environment, applying content rules, access lists and optional TLS. See [Incoming traffic and live editing](docs/INCOMING.md).
+
+### `kyanite-firewall` command
+
+When enabled, the command is available inside the environment to read the log and manage rules from scripts. It is read-only unless you allow changes, and each change asks for confirmation by default. **Any program in the environment can use it**, so keep confirmation on. Run `kyanite-firewall help`.
+
 ## Window and appearance
 
 - **Fullscreen** or **Floating window** (needs "Display over other apps"). The floating window can be dragged
@@ -59,6 +91,7 @@ unavailable and shows a diagnostics block.
 
 ## Settings (tabs)
 
+- **Firewall**: see [Firewall](#firewall-20-preview).
 - **Environment**: system / LiveCD, mode VM RAM and cores, window mode, wake lock (off by default), opt-in access to
   shared storage (`/sdcard`, `~/storage/shared`; needs the Android permission, like `termux-setup-storage`, but on demand).
 - **Systems**: several systems at once; create from the shipped Kyanite, import (tar, tar.gz, tar.xz, `.kya`),
@@ -99,8 +132,8 @@ confirmation and must be signed with the same key.
 
 Push to GitHub. `.github/actions/prepare-assets`:
 
-1. downloads proot (and QEMU) from the Termux apt repo (sha256-verified);
-2. builds the VM kernel/initramfs (`bash/build_vm_assets.py`) from Alpine's `linux-virt` and `busybox-static`
+1. downloads proot and the `kyanite-firewall` client from the [proot-firewall](https://github.com/StringManolo/proot-firewall) releases (checked against its `SHA256SUMS`);
+2. for aarch64 with VM enabled, downloads QEMU from the Termux apt repo, builds the VM kernel/initramfs (`bash/build_vm_assets.py`) from Alpine's `linux-virt` and `busybox-static`
    (`VM_KERNEL=debian` switches to Debian's kernel, `ALPINE_BRANCH` pins an Alpine branch) and packs them with QEMU
    into one `assets/vm/engine.tar.xz` (`bash/pack_vm_engine.sh`) that the app unpacks on first VM use;
 3. fetches the Kyanite rootfs (`bash/fetch-rootfs.sh`): downloads the release, checks its SHA-256, verifies the
@@ -108,6 +141,10 @@ Push to GitHub. `.github/actions/prepare-assets`:
    app can unpack it with a small heap. Use the `kyanite-tag` input of the action (or `KYANITE_TAG`) to pin a release
    such as `v0.1.1`; the default is the latest one. A release without a valid signature fails the build
    (`KYANITE_ALLOW_UNSIGNED=1` overrides that).
+
+Before that, the workflow downloads the terminal libraries from [our Termux fork](https://github.com/StringManolo/termux-app) and checks their `SHA256SUMS`.
+
+It builds two APKs: `Kyanite.apk` (arm64-v8a) and `kyanite_v7.apk` (armeabi-v7a, without VM mode). The `proot-tag` input pins a proot-firewall release. The network code has tests that run on a desktop JDK: `sh tests/net/run.sh`.
 
 Then Gradle builds the APK. Hashes and URLs are uploaded as the `provenance` artifact.
 

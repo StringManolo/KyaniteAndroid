@@ -37,6 +37,17 @@ public class MainActivity extends ContextWrapper {
         System.loadLibrary("Xlorie");
     }
 
+    /**
+     * Registered by libXlorie.so's JNI_OnLoad (RegisterNatives on com.termux.x11.MainActivity).
+     * Termux:X11's own MainActivity declares it, and so must this host: if the method is missing, RegisterNatives
+     * throws NoSuchMethodError, the pending exception makes ART abort the next JNI call and the X server dies
+     * with exit 134 (SIGABRT) while loading the library. It is not called from here; it only has to exist.
+     * (The native side calls ActivityOptions.setLaunchWindowingMode(options, WINDOWING_MODE_FREEFORM).)
+     * Keep every native method that libXlorie.so registers on this class declared here when updating the .so.
+     */
+    @SuppressWarnings("unused")
+    private static native void nativeSetLaunchWindowingModeFreeform(Object activityOptions);
+
     public interface Callbacks {
         /** The X server asked to close the window (e.g. the "exit" action of a gesture). */
         void onExitRequested();

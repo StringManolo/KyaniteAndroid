@@ -14,3 +14,7 @@ Kyanite Desktop uses the X server of [Termux:X11](https://github.com/termux/term
 Termux:X11 is licensed GPL-3.0 (`LICENSE` here); this app is distributed under the same terms, with these sources.
 To update: replace the two `.so` files with the ones of a newer release, copy the Java files again, re-apply the changes
 above, update `SHA256SUMS`.
+Check that every native method `libXlorie.so` registers (RegisterNatives in `JNI_OnLoad`, one table per class: `LorieView`,
+`LorieView$CriticalNativeProbe`, `MainActivity`, `CmdEntryPoint`) is declared in the matching Java class here; a missing one
+makes the X server abort with exit 134 (`NoSuchMethodError` in `System.load`). `MainActivity` needs
+`nativeSetLaunchWindowingModeFreeform(Object)`.

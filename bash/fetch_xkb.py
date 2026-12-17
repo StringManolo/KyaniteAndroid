@@ -7,7 +7,7 @@ XKB_CONFIG_ROOT. sha256-checked against the repo index.
 import gzip, hashlib, lzma, shutil, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
 
-REPO = "https://packages.termux.dev/apt/termux-main"
+REPO = "https://packages.termux.dev/apt/termux-x11"
 PKG = "xkeyboard-config"
 
 
@@ -17,7 +17,7 @@ def fetch(url):
 
 
 def index(arch):
-    base = f"{REPO}/dists/stable/main/binary-{arch}/Packages"
+    base = f"{REPO}/dists/x11/main/binary-{arch}/Packages"
     for ext, dec in ((".xz", lzma.decompress), (".gz", gzip.decompress), ("", lambda b: b)):
         try:
             return dec(fetch(base + ext)).decode()

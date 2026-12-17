@@ -43,6 +43,10 @@ object Firewall {
     /** Something the user should know about the running firewall (an old proot, a busy DNS port...). Shown in Settings > Firewall. */
     @Volatile var notice: String? = null
 
+    /** The sockets of the running session's firewall (the desktop's own proot processes join the same one), or null. */
+    @Volatile private var last: FwSockets? = null
+    fun current(): FwSockets? = last
+
     /** Port of the local DNS of the running session, or 0. */
     fun dnsPort(): Int = dns?.port ?: 0
 
@@ -131,10 +135,13 @@ object Firewall {
             stop()   // do not leave listeners or the prompter's receiver behind
             throw t
         }
-        return FwSockets(fw, cs, ca?.first?.absolutePath, ca?.second?.absolutePath)
+        val sockets = FwSockets(fw, cs, ca?.first?.absolutePath, ca?.second?.absolutePath)
+        last = sockets
+        return sockets
     }
 
     @Synchronized fun stop() {
+        last = null
         engine?.stop(); engine = null
         ctl?.stop(); ctl = null
         dns?.stop(); dns = null

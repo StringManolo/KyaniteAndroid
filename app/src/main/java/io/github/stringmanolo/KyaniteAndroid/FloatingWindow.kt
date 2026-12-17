@@ -74,7 +74,7 @@ class FloatState(
  *  - — minimizes: the window is removed and the service notification restores it
  *  - tap the terminal to give the window keyboard focus; tap outside to release it
  */
-class FloatingWindow(private val ctx: Context, private val host: Host) {
+class FloatingWindow(private val ctx: Context, private val host: Host) : DesktopManager.Presenter {
 
     interface Host {
         fun hostMinimize()
@@ -273,9 +273,38 @@ class FloatingWindow(private val ctx: Context, private val host: Host) {
             applyGeometry(false)
             wm.addView(root, lp)
             isShown = true
+            DesktopManager.register("terminal-window", this)
         }
         terminalView.onScreenUpdated()
     }
+
+    // ---- desktop mode "normal": this window shows the desktop instead of the terminal until the GUI is switched off
+    private var desktopHost: X11Host? = null
+
+    override fun showDesktop(): Boolean {
+        if (!isShown) return false
+        if (desktopHost != null) return true
+        val h = DesktopManager.createHost(ctx) { Cfg.guiEnabled = false; DesktopManager.apply(ctx, false) }
+        desktopHost = h
+        terminalView.visibility = View.GONE
+        extraKeys.visibility = View.GONE
+        termHolder.addView(h.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setWindowFocusable(true) // the desktop needs the keyboard; touching outside gives the focus back
+        h.view.post { DesktopManager.attached(h) }
+        return true
+    }
+
+    override fun hideDesktop() {
+        desktopHost?.let {
+            termHolder.removeView(it.view)
+            DesktopManager.releaseHost(it)
+        }
+        desktopHost = null
+        terminalView.visibility = View.VISIBLE
+        extraKeys.visibility = View.VISIBLE
+    }
+
+    override fun hasDesktop() = desktopHost != null
 
     /** Back to the default size, position, rotation, opacity and unpinned. */
     fun resetToDefaults() {
@@ -301,6 +330,8 @@ class FloatingWindow(private val ctx: Context, private val host: Host) {
 
     fun hide() {
         if (!isShown) return
+        hideDesktop()
+        DesktopManager.unregister("terminal-window", this)
         try { wm.removeView(root) } catch (_: Exception) {}
         isShown = false
     }

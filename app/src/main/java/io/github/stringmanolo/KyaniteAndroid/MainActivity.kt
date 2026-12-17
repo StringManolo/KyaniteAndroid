@@ -19,7 +19,9 @@ import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -27,7 +29,7 @@ import android.widget.Toast
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 
-class MainActivity : Activity(), TerminalService.Listener {
+class MainActivity : Activity(), TerminalService.Listener, DesktopManager.Presenter {
 
     override fun attachBaseContext(base: Context) { super.attachBaseContext(L.wrap(base)) }
 
@@ -76,6 +78,7 @@ class MainActivity : Activity(), TerminalService.Listener {
 
     override fun onResume() {
         super.onResume()
+        DesktopManager.register("terminal-activity", this)
         expectReturn = false
         terminalView.onScreenUpdated()
         if (AppLock.isLocked()) {
@@ -94,7 +97,36 @@ class MainActivity : Activity(), TerminalService.Listener {
         if (!expectReturn && !pinShowing) AppLock.onLeftForeground()
     }
 
+    // ---- desktop mode "normal": this window shows the desktop instead of the terminal until the GUI is switched off
+    private var desktopLayer: FrameLayout? = null
+    private var desktopHost: X11Host? = null
+
+    override fun showDesktop(): Boolean {
+        if (desktopHost != null) return true
+        val layer = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+        findViewById<ViewGroup>(android.R.id.content).addView(
+            layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        val h = DesktopManager.createHost(this) { Cfg.guiEnabled = false; DesktopManager.apply(this, false) }
+        desktopLayer = layer
+        desktopHost = h
+        layer.addView(h.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        h.view.post { DesktopManager.attached(h); h.client.lorieView?.requestFocus() }
+        return true
+    }
+
+    override fun hideDesktop() {
+        desktopHost?.let { DesktopManager.releaseHost(it) }
+        desktopHost = null
+        desktopLayer?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        desktopLayer = null
+    }
+
+    override fun hasDesktop() = desktopHost != null
+
     override fun onDestroy() {
+        DesktopManager.unregister("terminal-activity", this)
+        hideDesktop()
         service?.let { if (it.listener === this) it.listener = null }
         if (isFinishing) service?.stopIfIdle()
         if (bound) { unbindService(connection); bound = false }

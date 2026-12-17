@@ -1,0 +1,184 @@
+package io.github.stringmanolo.KyaniteAndroid
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * Desktop mode "windowed": the desktop in its own floating window (an overlay, like the terminal's floating window),
+ * so the terminal can be fullscreen or floating next to it. Drag it by the title bar, resize from the corner.
+ */
+class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter {
+    private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val dp = ctx.resources.displayMetrics.density
+    private val prefs = ctx.getSharedPreferences("float_gui", Context.MODE_PRIVATE)
+
+    private val content = FrameLayout(ctx)
+    private val root: LinearLayout
+    private val lp: WindowManager.LayoutParams
+    private var host: X11Host? = null
+    private var shown = false
+    private var focusable = false
+
+    init {
+        val dm = ctx.resources.displayMetrics
+        val w = prefs.getInt("w", (dm.widthPixels * 0.9f).toInt()).coerceIn(dp(220), dm.widthPixels)
+        val h = prefs.getInt("h", (dm.heightPixels * 0.55f).toInt()).coerceIn(dp(160), dm.heightPixels)
+        lp = WindowManager.LayoutParams(
+            w, h,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = prefs.getInt("x", dp(8)); y = prefs.getInt("y", dp(48))
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        }
+
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#263746"))
+            setPadding(dp(8), 0, dp(4), 0)
+        }
+        bar.addView(TextView(ctx).apply {
+            text = "Kyanite Desktop"; setTextColor(Color.parseColor("#E8F7FA")); textSize = 13f
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        fun button(label: String, onClick: () -> Unit) = TextView(ctx).apply {
+            text = label; textSize = 16f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#E8F7FA"))
+            setOnClickListener { onClick() }
+        }.also { bar.addView(it, LinearLayout.LayoutParams(dp(40), dp(34))) }
+        button("⌨") { host?.toggleKeyboard(); setFocusable(true) }
+        button("⛶") { switchTo(DesktopManager.Show.FULLSCREEN) }
+        button("▣") { switchTo(DesktopManager.Show.NORMAL) }
+        button("✕") { Cfg.guiEnabled = false; DesktopManager.apply(ctx, false) }
+
+        // drag by the title bar
+        var sx = 0f; var sy = 0f; var ox = 0; var oy = 0
+        bar.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ox = lp.x; oy = lp.y }
+                MotionEvent.ACTION_MOVE -> { lp.x = ox + (e.rawX - sx).toInt(); lp.y = oy + (e.rawY - sy).toInt(); update() }
+                MotionEvent.ACTION_UP -> save()
+            }
+            true
+        }
+
+        // resize from the bottom-right corner
+        val grip = View(ctx).apply {
+            background = GradientDrawable().apply { setColor(Color.parseColor("#8855D6E8")); cornerRadius = dp(4).toFloat() }
+        }
+        var rw = 0; var rh = 0
+        grip.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; rw = lp.width; rh = lp.height }
+                MotionEvent.ACTION_MOVE -> {
+                    val dm2 = ctx.resources.displayMetrics
+                    lp.width = (rw + (e.rawX - sx).toInt()).coerceIn(dp(220), dm2.widthPixels)
+                    lp.height = (rh + (e.rawY - sy).toInt()).coerceIn(dp(160), dm2.heightPixels)
+                    update()
+                }
+                MotionEvent.ACTION_UP -> save()
+            }
+            true
+        }
+        val body = FrameLayout(ctx)
+        body.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        body.addView(grip, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM or Gravity.END))
+
+        root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+            addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        // touching the desktop gives the window the keyboard focus; touching outside gives it back
+        content.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) setFocusable(true)
+            false
+        }
+        root.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) setFocusable(false)
+            false
+        }
+    }
+
+    private fun dp(v: Int) = (v * dp).toInt()
+
+    private fun switchTo(s: DesktopManager.Show) {
+        Cfg.guiShow = s.name
+        DesktopManager.apply(ctx, false)
+    }
+
+    private fun setFocusable(on: Boolean) {
+        if (focusable == on || !shown) return
+        focusable = on
+        lp.flags = if (on) lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        else lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        update()
+    }
+
+    private fun update() {
+        if (shown) try { wm.updateViewLayout(root, lp) } catch (_: Exception) {}
+    }
+
+    private fun save() {
+        prefs.edit().putInt("x", lp.x).putInt("y", lp.y).putInt("w", lp.width).putInt("h", lp.height).apply()
+    }
+
+    /** Adds the window; it registers as a presenter and the manager then puts the desktop in it. */
+    fun open() {
+        if (shown) return
+        try {
+            wm.addView(root, lp)
+            shown = true
+            DesktopManager.register("overlay", this)
+        } catch (t: Throwable) {
+            shown = false
+        }
+    }
+
+    fun close() {
+        hideDesktop()
+        if (shown) try { wm.removeView(root) } catch (_: Exception) {}
+        shown = false
+        DesktopManager.unregister("overlay", this)
+    }
+
+    override fun showDesktop(): Boolean {
+        if (!shown) return false
+        if (host != null) return true
+        val h = DesktopManager.createHost(ctx) { close() }
+        host = h
+        content.addView(h.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        h.view.post { DesktopManager.attached(h) }
+        return true
+    }
+
+    override fun hideDesktop() {
+        host?.let {
+            content.removeView(it.view)
+            DesktopManager.releaseHost(it)
+        }
+        host = null
+        // when the mode is no longer "windowed" the window itself goes away
+        if (shown && !(Cfg.guiEnabled && DesktopManager.show() == DesktopManager.Show.WINDOWED)) {
+            try { wm.removeView(root) } catch (_: Exception) {}
+            shown = false
+            DesktopManager.unregister("overlay", this)
+        }
+    }
+
+    override fun hasDesktop() = host != null
+}

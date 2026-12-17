@@ -70,6 +70,19 @@ object Cfg {
     var fwCliWrite by BoolP("fw_cli_write", false)          // ...may it change rules, or only read?
     var fwCliConfirm by BoolP("fw_cli_confirm", true)       // ...and does every change ask the user first
 
+    // ---- desktop (GUI): see DesktopManager
+    var guiEnabled by BoolP("gui_enabled", false)
+    var guiShow by StrP("gui_show", "NORMAL")              // FULLSCREEN | WINDOWED | NORMAL (see GuiShow)
+    var guiTheme by StrP("gui_theme", "dojo")              // panel theme: dojo | kyanite
+    var guiScale by IntP("gui_scale", 150)                 // panel / menu scale, percent
+    var guiTop by BoolP("gui_top", true)
+    var guiBottom by BoolP("gui_bottom", true)
+    var guiTerminal by BoolP("gui_terminal", true)         // open a terminal when the desktop starts
+    var guiWallAuto by BoolP("gui_wall_auto", true)
+    var guiWallMinutes by IntP("gui_wall_minutes", 5)
+    var guiWallMode by StrP("gui_wall_mode", "blur")       // blur | fill | fit
+    var guiInput by StrP("gui_input", "2")                 // 1 touchpad | 2 touchscreen (tap = click) | 3 raw touch
+
     // ---- first run
     /** true once the first-run setup has been decided (done or skipped). Never reset: deleting Kyanite later must not bring it back. */
     var firstRunDone by BoolP("first_run_done", false)

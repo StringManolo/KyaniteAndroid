@@ -122,6 +122,7 @@ class SettingsActivity : Activity() {
         val page: View = when (tab) {
             "systems" -> systemsTab()
             "look" -> lookTab()
+            "gui" -> guiTab()
             "sec" -> securityTab()
             "net" -> networkTab()
             "fw" -> firewallTab()
@@ -254,6 +255,91 @@ class SettingsActivity : Activity() {
     private fun sendApply(restart: Boolean) {
         startService(Intent(this, TerminalService::class.java)
             .setAction(TerminalService.ACTION_APPLY).putExtra(TerminalService.EXTRA_RESTART, restart))
+    }
+
+    // ---- Desktop (GUI)
+    private fun sendGui(restartShell: Boolean) {
+        startService(Intent(this, TerminalService::class.java)
+            .setAction(TerminalService.ACTION_GUI).putExtra(TerminalService.EXTRA_RESTART, restartShell))
+    }
+
+    private fun guiTab(): View {
+        val p = ui.page()
+        ui.header(p, "Desktop", 0)
+        val miss = DesktopManager.missing(this)
+        if (miss.isNotEmpty()) {
+            ui.note(p, L.f("This build does not include: %s", miss.joinToString()), 6)
+            return p
+        }
+        ui.check(p, "Enable the GUI (Openbox desktop with panels)", Cfg.guiEnabled) { on ->
+            Cfg.guiEnabled = on; sendGui(false); show("gui")
+        }
+        ui.note(p, "The desktop runs next to your terminal session (System or LiveCD, not the VM) and starts with it. The first time the GUI is switched on its files are unpacked and Openbox is installed in the system with kpkg (network needed).")
+        val st = DesktopManager.state
+        ui.note(p, L.t("Status:") + " " + st.name + (DesktopManager.message.takeIf { it.isNotEmpty() }?.let { " - $it" } ?: ""), 8)
+        ui.button(p, "Refresh status", 2) { show("gui") }
+
+        ui.header(p, "How it opens")
+        val shows = DesktopManager.Show.values()
+        ui.radios(p, listOf(
+            "Normal: uses Kyanite's current window until the GUI is switched off",
+            "Windowed: its own floating window (the terminal can be fullscreen or floating)",
+            "Fullscreen: its own full-screen window"
+        ), when (DesktopManager.show()) { DesktopManager.Show.NORMAL -> 0; DesktopManager.Show.WINDOWED -> 1; else -> 2 }) {
+            Cfg.guiShow = when (it) { 0 -> shows[2].name; 1 -> shows[1].name; else -> shows[0].name }
+            sendGui(false); show("gui")
+        }
+        val floating = DesktopManager.show() == DesktopManager.Show.WINDOWED ||
+            (DesktopManager.show() == DesktopManager.Show.NORMAL && AppConfig.load(this).windowMode == WindowMode.FLOATING)
+        if (floating && !Settings.canDrawOverlays(this)) {
+            ui.note(p, "✗ A floating window needs \"Display over other apps\".", 8)
+            ui.button(p, "Allow display over other apps", 4) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+
+        ui.header(p, "Panels and wallpapers")
+        ui.label(p, "Theme")
+        val themes = listOf("dojo", "kyanite")
+        ui.spinner(p, listOf("Web Security Dojo (dark top, light bottom)", "Kyanite (blue)"), themes.indexOf(Cfg.guiTheme).coerceAtLeast(0)) {
+            Cfg.guiTheme = themes[it]; sendGui(true)
+        }
+        ui.label(p, "Size of panels and menus")
+        val scales = listOf(100, 125, 150, 175, 200, 250)
+        ui.spinner(p, scales.map { "$it %" }, scales.indexOf(Cfg.guiScale).let { if (it < 0) 2 else it }) {
+            Cfg.guiScale = scales[it]; sendGui(true)
+        }
+        ui.check(p, "Top panel (menus, clock)", Cfg.guiTop) { Cfg.guiTop = it; sendGui(true) }
+        ui.check(p, "Bottom panel (windows, desktops)", Cfg.guiBottom) { Cfg.guiBottom = it; sendGui(true) }
+        ui.check(p, "Open a terminal when the desktop starts", Cfg.guiTerminal) { Cfg.guiTerminal = it; sendGui(true) }
+        ui.check(p, "Change the wallpaper automatically", Cfg.guiWallAuto) { Cfg.guiWallAuto = it; sendGui(true) }
+        ui.label(p, "Wallpaper interval")
+        val mins = listOf(1, 5, 15, 30, 60)
+        ui.spinner(p, mins.map { "$it min" }, mins.indexOf(Cfg.guiWallMinutes).let { if (it < 0) 1 else it }) {
+            Cfg.guiWallMinutes = mins[it]; sendGui(true)
+        }
+        ui.label(p, "Wallpaper mode")
+        val wmodes = listOf("blur", "fill", "fit")
+        ui.spinner(p, listOf("Blurred background (whole picture)", "Fill the screen", "Fit inside"), wmodes.indexOf(Cfg.guiWallMode).coerceAtLeast(0)) {
+            Cfg.guiWallMode = wmodes[it]; sendGui(true)
+        }
+
+        ui.header(p, "Touch input")
+        val inputs = listOf("1", "2", "3")
+        ui.spinner(p, listOf("Touchpad (drag moves the pointer)", "Touchscreen (tap clicks where you tap)", "Raw touch for X programs"),
+            inputs.indexOf(Cfg.guiInput).coerceAtLeast(0)) { Cfg.guiInput = inputs[it]; ui.toast("Applies the next time the desktop opens") }
+
+        ui.header(p, "Tools")
+        ui.button(p, "Restart the desktop", 4) {
+            Cfg.guiEnabled = false; sendGui(false)
+            android.os.Handler(mainLooper).postDelayed({ Cfg.guiEnabled = true; sendGui(false); show("gui") }, 1500)
+        }
+        ui.button(p, "Show diagnostics", 4) {
+            android.app.AlertDialog.Builder(this).setTitle(L.t("Desktop")).setMessage(DesktopManager.diagnose(this))
+                .setPositiveButton("OK", null).show()
+        }
+        ui.note(p, "To use the desktop from the terminal (DISPLAY=:1, the kyanite-desktop command) restart the terminal session after switching the GUI on. Edit ~/.config/kyanite/desktop.conf inside Kyanite for more options; lines below the block written by this screen win.", 10)
+        return p
     }
 
     // ---- Systems
@@ -1066,7 +1152,7 @@ class SettingsActivity : Activity() {
     companion object {
         const val EXTRA_TAB = "tab"
         private val TABS = listOf("env" to "Environment", "systems" to "Systems", "look" to "Appearance",
-            "sec" to "Security", "net" to "Network", "fw" to "Firewall", "upd" to "Updates")
+            "gui" to "Desktop", "sec" to "Security", "net" to "Network", "fw" to "Firewall", "upd" to "Updates")
         private const val REQ_PIN = 1
         private const val REQ_SETPIN = 2
         private const val REQ_DURESS = 3

@@ -10,16 +10,12 @@ import java.io.FileInputStream
 
 object ProotLauncher {
 
-    fun createSession(
-        ctx: Context, rootDir: File, client: TerminalSessionClient,
-        extraBinds: List<Pair<String, String>> = emptyList(),
-        fwScope: String? = null
-    ): TerminalSession {
-        // Firewall: if it cannot be set up the session does not start (fail closed), it never runs unprotected.
-        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli || Cfg.fwInbound)) Firewall.start(ctx, fwScope, rootDir) else null
+    /** The part of the proot command line shared by the terminal session and the desktop's own processes. */
+    private class Base(val args: ArrayList<String>, val mitmEnv: List<String>)
+
+    private fun base(ctx: Context, rootDir: File, extraBinds: List<Pair<String, String>>, fw: FwSockets?): Base {
         val lib = Paths.nativeLibDir(ctx)
         val root = rootDir.absolutePath
-        val tmp = Paths.tmpDir(ctx).apply { mkdirs() }
         File(root, "tmp").mkdirs()
 
         val args = ArrayList<String>()
@@ -53,6 +49,11 @@ object ProotLauncher {
         }
         for ((name, f) in fakeProc(ctx)) args += listOf("-b", "${f.absolutePath}:/proc/$name")
         for ((host, guest) in extraBinds) args += listOf("-b", "$host:$guest")
+        // desktop: the X socket (DISPLAY=:1) and the control / launch-agent sockets (see DesktopManager)
+        for ((host, guest) in DesktopManager.binds(ctx)) {
+            File(root, guest.removePrefix("/")).mkdirs()
+            args += listOf("-b", "$host:$guest")
+        }
         // shared storage is opt-in (Settings > Environment) and needs the Android permission, like termux-setup-storage
         if (Cfg.storageAccess &&
             ctx.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
@@ -61,17 +62,12 @@ object ProotLauncher {
             File(root, "root/storage/shared").mkdirs()
             args += listOf("-b", "/storage/emulated/0:/sdcard", "-b", "/storage/emulated/0:/root/storage/shared")
         }
-        val hasBash = FsUtil.exists(File(root, "usr/bin/bash")) || FsUtil.exists(File(root, "bin/bash"))
-        args += listOf(
-            "-w", "/root",
-            "/usr/bin/env", "-i",
-            "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
-            "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=C.UTF-8",
-            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            *mitmEnv.toTypedArray(),
-            if (hasBash) "/bin/bash" else "/bin/sh", if (hasBash) "--login" else "-l"
-        )
+        return Base(args, mitmEnv)
+    }
 
+    private fun hostEnv(ctx: Context): ArrayList<String> {
+        val lib = Paths.nativeLibDir(ctx)
+        val tmp = Paths.tmpDir(ctx).apply { mkdirs() }
         val env = ArrayList<String>()
         env += "PROOT_TMP_DIR=${tmp.absolutePath}"
         env += "PROOT_LOADER=$lib/libproot-loader.so"
@@ -80,11 +76,75 @@ object ProotLauncher {
         env += "PATH=/system/bin"
         env += "HOME=${ctx.filesDir.absolutePath}"
         env += "TMPDIR=${tmp.absolutePath}"
+        return env
+    }
+
+    fun createSession(
+        ctx: Context, rootDir: File, client: TerminalSessionClient,
+        extraBinds: List<Pair<String, String>> = emptyList(),
+        fwScope: String? = null
+    ): TerminalSession {
+        // Firewall: if it cannot be set up the session does not start (fail closed), it never runs unprotected.
+        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli || Cfg.fwInbound)) Firewall.start(ctx, fwScope, rootDir) else null
+        val lib = Paths.nativeLibDir(ctx)
+        val root = rootDir.absolutePath
+        val b = base(ctx, rootDir, extraBinds, fw)
+        val args = b.args
+
+        val hasBash = FsUtil.exists(File(root, "usr/bin/bash")) || FsUtil.exists(File(root, "bin/bash"))
+        val display = if (DesktopManager.binds(ctx).isNotEmpty()) arrayOf("DISPLAY=:1") else emptyArray()
+        args += listOf(
+            "-w", "/root",
+            "/usr/bin/env", "-i",
+            "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
+            "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=C.UTF-8",
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            *display,
+            *b.mitmEnv.toTypedArray(),
+            if (hasBash) "/bin/bash" else "/bin/sh", if (hasBash) "--login" else "-l"
+        )
 
         return TerminalSession(
             "$lib/libproot.so", ctx.filesDir.absolutePath,
-            args.toTypedArray(), env.toTypedArray(), 5000, client
+            args.toTypedArray(), hostEnv(ctx).toTypedArray(), 5000, client
         )
+    }
+
+    /**
+     * Starts a background program inside the rootfs (no terminal): used by the desktop for the launch agent and for
+     * first-run package installation. The firewall applies exactly as for sessions (the same scope, fail closed).
+     */
+    fun startProcess(
+        ctx: Context, rootDir: File, extraBinds: List<Pair<String, String>>, fwScope: String?,
+        command: List<String>, env: List<String> = emptyList()
+    ): Process {
+        // Joins the firewall the session already started (starting another would stop that one). Fail closed.
+        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli || Cfg.fwInbound)) {
+            Firewall.current() ?: throw IllegalStateException("the firewall is not running")
+        } else null
+        val lib = Paths.nativeLibDir(ctx)
+        val b = base(ctx, rootDir, extraBinds, fw)
+        val argv = ArrayList<String>()
+        argv += "$lib/libproot.so"
+        argv.addAll(b.args.drop(1)) // args[0] is argv[0] ("proot") for TerminalSession; the executable is given separately here
+        argv += listOf(
+            "-w", "/root",
+            "/usr/bin/env", "-i",
+            "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
+            "TERM=xterm-256color", "LANG=C.UTF-8", "DISPLAY=:1",
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            *b.mitmEnv.toTypedArray(),
+            *env.toTypedArray()
+        )
+        argv.addAll(command)
+        val pb = ProcessBuilder(argv).redirectErrorStream(true)
+        pb.directory(ctx.filesDir)
+        pb.environment().clear()
+        for (kv in hostEnv(ctx)) {
+            val i = kv.indexOf('=')
+            pb.environment()[kv.substring(0, i)] = kv.substring(i + 1)
+        }
+        return pb.start()
     }
 
     private fun readable(path: String): Boolean = try {

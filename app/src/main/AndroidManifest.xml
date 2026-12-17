@@ -34,6 +34,17 @@
       </intent-filter>
     </activity>
 
+    <!-- Kyanite Desktop, mode "fullscreen": its own task, next to the terminal's window -->
+    <activity
+      android:name=".DesktopActivity"
+      android:exported="false"
+      android:label="Kyanite Desktop"
+      android:launchMode="singleTask"
+      android:taskAffinity=":desktop"
+      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+      android:windowSoftInputMode="adjustNothing"
+      android:configChanges="orientation|screenSize|keyboardHidden|keyboard|smallestScreenSize|screenLayout|uiMode|density|navigation" />
+
     <activity
       android:name=".SettingsActivity"
       android:exported="false"

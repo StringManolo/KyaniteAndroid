@@ -10,6 +10,12 @@ inputs:
   proot-tag:
     description: "StringManolo/proot-firewall release to ship: 'latest' or a tag such as v0.0.1 (pin a tag for reproducible builds)"
     default: "latest"
+  with-gui:
+    description: "Also ship the desktop (GUI): X server, native shell, keyboard data and wallpapers (adds roughly 10 MB to the APK)."
+    default: "true"
+  desktop-tag:
+    description: "StringManolo/KyaniteDesktop release to ship: 'latest' or a tag such as v0.1.0 (pin a tag for reproducible builds)"
+    default: "latest"
   with-vm:
     description: "Also build the VM-mode assets (adds roughly 60-100 MB to the APK). Ignored for armv7: there is no 32-bit QEMU build."
     default: "true"
@@ -100,3 +106,12 @@ runs:
       with:
         name: provenance-${{ inputs.arch }}
         path: build-info/
+
+    - name: Kyanite Desktop (X server, native shell, GUI pack)
+      if: inputs.with-gui == 'true'
+      shell: bash
+      env:
+        DESKTOP_TAG: ${{ inputs.desktop-tag }}
+      run: |
+        set -e
+        bash bash/fetch-gui.sh "$KYANITE_ARCH" "$DESKTOP_TAG"

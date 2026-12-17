@@ -104,6 +104,7 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
             ACTION_MINIMIZE -> hostMinimize()
             ACTION_RESTORE -> { minimized = false; present(true) }
             ACTION_APPLY -> applyConfig(intent.getBooleanExtra(EXTRA_RESTART, false))
+            ACTION_GUI -> DesktopManager.apply(this, intent.getBooleanExtra(EXTRA_RESTART, false))
             ACTION_WIPE -> startWipe(intent.getBooleanExtra("force", false))
             ACTION_RESET_WINDOW -> {
                 FloatState.defaults(this).save(this)
@@ -120,6 +121,7 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
         pasteExecutor.shutdownNow()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         NetBlockService.onLost = null
+        DesktopManager.onSessionStopped(this)
         floating?.hide()
         releaseWake()
         session?.finishIfRunning()
@@ -164,6 +166,7 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
                         acquireWake()
                         if (!Cfg.allowNetwork) main.postDelayed(netWatch, 2000)
                         present(false)
+                        DesktopManager.onSessionStarted(this, p) // starts the desktop if the GUI is on
                     } catch (t: Throwable) {
                         fail(p, t)
                     }
@@ -198,6 +201,7 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
     }
 
     private fun markSessionOver() {
+        DesktopManager.onSessionStopped(this) // before the firewall goes away: the desktop's proot processes use it too
         Firewall.stop()   // closes the socket and answers any open question with "deny"
         Cfg.sessionRunning = false
         releaseWake()
@@ -522,6 +526,7 @@ class TerminalService : Service(), TerminalSessionClient, FloatingWindow.Host {
         const val ACTION_MINIMIZE = "io.github.stringmanolo.KyaniteAndroid.MINIMIZE"
         const val ACTION_RESTORE = "io.github.stringmanolo.KyaniteAndroid.RESTORE"
         const val ACTION_APPLY = "io.github.stringmanolo.KyaniteAndroid.APPLY"
+        const val ACTION_GUI = "io.github.stringmanolo.KyaniteAndroid.GUI"
         const val ACTION_WIPE = "io.github.stringmanolo.KyaniteAndroid.WIPE"
         const val ACTION_RESET_WINDOW = "io.github.stringmanolo.KyaniteAndroid.RESET_WINDOW"
         const val EXTRA_RESTART = "restart"

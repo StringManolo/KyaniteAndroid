@@ -1,0 +1,23 @@
+--- app/src/main/java/io/github/stringmanolo/KyaniteAndroid/ProotLauncher.kt	2026-12-17 12:56:57.794226403 +0000
++++ app/src/main/java/io/github/stringmanolo/KyaniteAndroid/ProotLauncher.kt	2026-12-17 12:57:11.453216349 +0000
+@@ -10,16 +10,12 @@
+ 
+ object ProotLauncher {
+ 
+-    fun createSession(
+-        ctx: Context, rootDir: File, client: TerminalSessionClient,
+-        extraBinds: List<Pair<String, String>> = emptyList(),
+-        fwScope: String? = null
+-    ): TerminalSession {
+-        // Firewall: if it cannot be set up the session does not start (fail closed), it never runs unprotected.
+-        val fw = if (fwScope != null && (Cfg.fwEnabled || Cfg.fwCli)) Firewall.start(ctx, fwScope, rootDir) else null
++    /** The part of the proot command line shared by the terminal session and the desktop's own processes. */
++    private class Base(val args: ArrayList<String>, val mitmEnv: List<String>)
++
++    private fun base(ctx: Context, rootDir: File, extraBinds: List<Pair<String, String>>, fw: FwSockets?): Base {
+         val lib = Paths.nativeLibDir(ctx)
+         val root = rootDir.absolutePath
+-        val tmp = Paths.tmpDir(ctx).apply { mkdirs() }
+         File(root, "tmp").mkdirs()
+ 
+         val args = ArrayList<String>()

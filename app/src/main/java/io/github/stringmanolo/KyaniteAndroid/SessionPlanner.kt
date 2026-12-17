@@ -11,7 +11,11 @@ import java.io.OutputStream
 /** A prepared environment: how to start the terminal session and how to clean up after it. */
 class Plan(
     val createSession: (TerminalSessionClient) -> TerminalSession,
-    val cleanup: () -> Unit
+    val cleanup: () -> Unit,
+    /** proot modes only (null in VM mode): lets the desktop run its own processes in the same rootfs. */
+    val root: File? = null,
+    val binds: List<Pair<String, String>> = emptyList(),
+    val fwScope: String? = null
 )
 
 /**
@@ -80,7 +84,7 @@ object SessionPlanner {
                 if (cfg.target == Target.SYSTEM) {
                     val id = activeSystem()
                     val root = SystemStore.openWorking(id, progress)
-                    Plan({ c -> ProotLauncher.createSession(ctx, root, c, fwScope = id) }, { SystemStore.closeWorking(id, quiet) })
+                    Plan({ c -> ProotLauncher.createSession(ctx, root, c, fwScope = id) }, { SystemStore.closeWorking(id, quiet) }, root, emptyList(), id)
                 } else {
                     SystemStore.ensureLivecd(progress)
                     val root = SystemStore.openWorking(SystemStore.LIVECD_ID, progress)
@@ -90,7 +94,7 @@ object SessionPlanner {
                     Plan({ c -> ProotLauncher.createSession(ctx, root, c, binds, SystemStore.LIVECD_ID) }, {
                         SystemStore.closeWorking(SystemStore.LIVECD_ID, quiet)
                         closeMount()
-                    })
+                    }, root, binds, SystemStore.LIVECD_ID)
                 }
             }
 
@@ -118,7 +122,7 @@ object SessionPlanner {
                 Plan({ c -> ProotLauncher.createSession(ctx, dir, c, b, fwScope) }, {
                     FsUtil.wipeTree(dir, if (cfg.secureWipe) WipeMode.RANDOM else WipeMode.NONE)
                     cm()
-                })
+                }, dir, b, fwScope)
             }
 
             Mode.VM -> {

@@ -210,5 +210,7 @@ SIGNING_STORE_PASSWORD
 app/src/main/jniLibs/
 app/src/main/assets/rootfs/
 app/src/main/assets/vm/
+app/src/main/assets/gui/
+build-gui/
 build-info/
 build-vm/

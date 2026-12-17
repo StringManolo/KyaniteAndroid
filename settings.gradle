@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "KyaniteAndroid"
 include ':app'
+include ':x11stub'

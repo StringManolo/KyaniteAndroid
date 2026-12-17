@@ -35,6 +35,15 @@ object Paths {
     fun fakeProcDir(ctx: Context) = File(ctx.filesDir, "fakeproc")
     fun nativeLibDir(ctx: Context): String = ctx.applicationInfo.nativeLibraryDir
 
+    // ---- desktop (GUI)
+    /** The unpacked GUI pack (xkb data, wallpapers, the rootfs build of kyanite-desktop); see [DesktopAssets]. */
+    fun guiDir(ctx: Context) = File(ctx.filesDir, "gui")
+    /** Short path on purpose (unix socket paths are limited to ~108 bytes). Shared with the rootfs at /run/kyanite. */
+    fun runDir(ctx: Context) = File(ctx.filesDir, "run")
+    /** TMPDIR of the X server: its socket is x/.X11-unix/X1, shared with the rootfs at /tmp/.X11-unix. */
+    fun x11TmpDir(ctx: Context) = File(runDir(ctx), "x")
+    fun x11Socket(ctx: Context) = File(x11TmpDir(ctx), ".X11-unix/X1")
+
     /** Marker lives next to the rootfs dir, never inside it. */
     fun okMarker(root: File) = File(root.parentFile, root.name + ".ok")
 }

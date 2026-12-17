@@ -378,6 +378,8 @@ public class LorieView extends FrameLayout implements InputStub {
         }
     };
 
+    /*public LorieView(Context context, AttributeSet attrs) { super(context, attrs); }*/
+    public LorieView(Context context) { this(context, null); }
     public LorieView(Context context, AttributeSet attrs) { super(context, attrs); }
 
     {

@@ -83,6 +83,8 @@ object DesktopManager {
         sb.append("state: ").append(state).append(if (message.isNotEmpty()) " ($message)" else "").append('\n')
         if (m.isNotEmpty()) sb.append("missing: ").append(m.joinToString()).append('\n')
         sb.append('\n').append(DesktopDebug.report(ctx)).append('\n')
+        val crash = CrashLog.last(ctx)
+        if (crash.isNotBlank()) sb.append("--- last crash of the app (also files/run/desktop-crash.log) ---\n").append(crash).append('\n')
         sb.append("--- log (also in /run/kyanite/desktop.log inside Kyanite) ---\n")
         synchronized(tail) { for (l in tail.takeLast(70)) sb.append(l).append('\n') }
         return sb.toString().trim()
@@ -198,6 +200,13 @@ object DesktopManager {
     private fun setState(s: State, msg: String = "") {
         state = s
         message = msg
+        app?.let { c ->
+            when (s) {
+                State.STARTING -> CrashLog.markActive(c)
+                State.OFF, State.FAILED -> CrashLog.markClean(c)
+                else -> {}
+            }
+        }
         main.post { refresh() }
     }
 
@@ -427,6 +436,7 @@ object DesktopManager {
         val proc = pb.start()
         shellProc = proc
         pump("desktop", proc) { code ->
+            if (code != 0) DesktopDebug.nativeLog().lines().filter { it.isNotBlank() }.forEach { log("[desktop-native] $it") }
             if (gen == generation && state == State.RUNNING && shellProc === proc) {
                 setState(State.FAILED, L.f("The desktop stopped (%s)", code))
             }

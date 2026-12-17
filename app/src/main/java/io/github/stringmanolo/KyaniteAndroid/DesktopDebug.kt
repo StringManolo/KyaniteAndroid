@@ -49,15 +49,15 @@ object DesktopDebug {
      * The native part of the X server writes its messages (and why it aborted) only to the Android log. The app can read
      * its own entries from there; no PC or root needed.
      */
-    fun nativeLog(): String = try {
+    fun nativeLog(lines: Int = 80, count: Int = 400): String = try {
         val p = ProcessBuilder(
-            "/system/bin/logcat", "-d", "-t", "400", "-v", "time",
-            "LorieNative:V", "LorieTransport:V", "CmdEntryPoint:V", "tx11-request:V",
-            "AndroidRuntime:V", "DEBUG:V", "libc:V", "System.err:V", "*:S"
+            "/system/bin/logcat", "-d", "-t", count.toString(), "-v", "time",
+            "LorieNative:V", "LorieTransport:V", "CmdEntryPoint:V", "tx11-request:V", "X11Host:V", "LorieView:V",
+            "AndroidRuntime:V", "DEBUG:V", "libc:V", "System.err:V", "art:W", "*:S"
         ).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText()
         p.waitFor(3, TimeUnit.SECONDS)
-        if (out.isBlank()) "(the Android log has no entries from the X server)" else out.trim().lines().takeLast(80).joinToString("\n")
+        if (out.isBlank()) "(the Android log has no entries from the X server)" else out.trim().lines().takeLast(lines).joinToString("\n")
     } catch (e: Exception) {
         "(the Android log cannot be read here: ${e.message})"
     }

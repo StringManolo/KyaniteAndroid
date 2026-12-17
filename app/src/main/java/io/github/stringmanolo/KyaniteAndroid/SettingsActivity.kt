@@ -335,8 +335,14 @@ class SettingsActivity : Activity() {
             android.os.Handler(mainLooper).postDelayed({ Cfg.guiEnabled = true; sendGui(false); show("gui") }, 1500)
         }
         ui.button(p, "Show diagnostics", 4) {
-            android.app.AlertDialog.Builder(this).setTitle(L.t("Desktop")).setMessage(DesktopManager.diagnose(this))
-                .setPositiveButton("OK", null).show()
+            val report = DesktopManager.diagnose(this)
+            android.app.AlertDialog.Builder(this).setTitle(L.t("Desktop")).setMessage(report)
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Copy") { _, _ ->
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Kyanite desktop diagnostics", report))
+                    ui.toast("Copied")
+                }.show()
         }
         ui.note(p, "To use the desktop from the terminal (DISPLAY=:1, the kyanite-desktop command) restart the terminal session after switching the GUI on. Edit ~/.config/kyanite/desktop.conf inside Kyanite for more options; lines below the block written by this screen win.", 10)
         return p

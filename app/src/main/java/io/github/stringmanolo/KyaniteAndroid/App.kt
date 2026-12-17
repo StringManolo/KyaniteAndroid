@@ -10,6 +10,14 @@ class App : Application() {
         super.onCreate()
         instance = this
         Cfg.sessionRunning = false  // a previous process may have died mid-session
+        CrashLog.install(this)
+        if (CrashLog.recoverPrevious(this)) {
+            android.os.Handler(mainLooper).post {
+                android.widget.Toast.makeText(this,
+                    L.t("The app crashed while the desktop was on. The GUI was switched off; see Settings > Desktop > Show diagnostics."),
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         Maintenance.schedule(this)
         if (!Cfg.allowNetwork) try { NetBlockService.apply(this) } catch (_: Exception) {}
     }

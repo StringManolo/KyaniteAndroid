@@ -44,6 +44,7 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
      * @param args The command-line arguments
      */
     public static void main(String[] args) {
+        installDebug();
         try {
             Method setExitWithoutCleanup = Class.forName("com.android.internal.os.RuntimeInit").getDeclaredMethod("nativeSetExitWithoutCleanup", boolean.class);
             setExitWithoutCleanup.setAccessible(true);
@@ -59,8 +60,12 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
     }
 
     CmdEntryPoint(String[] args) {
-        if (!start(args))
+        System.err.println("server: starting the X server, args=" + java.util.Arrays.toString(args));
+        if (!start(args)) {
+            System.err.println("server: start() returned false");
             System.exit(1);
+        }
+        System.err.println("server: start() returned true");
     }
 
     // Called from native once OsVendorInit() resolves the "-tag" argument, if any.
@@ -220,6 +225,29 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
         handler = new Handler();
     }
 
+    /**
+     * app_process sends System.out / System.err to the Android log; the app reads this process' stderr instead, so every
+     * Java error ends up in Settings > Desktop > Show diagnostics.
+     */
+    private static void installDebug() {
+        try {
+            final java.io.PrintStream err = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.err), true);
+            System.setErr(err);
+            System.setOut(err);
+            Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+                err.println("server: FATAL exception in thread " + t.getName());
+                e.printStackTrace(err);
+                err.flush();
+                Runtime.getRuntime().halt(10);
+            });
+            err.println("server: Java side started, uid " + android.system.Os.getuid() + ", sdk " + Build.VERSION.SDK_INT
+                    + ", abi " + Build.SUPPORTED_ABIS[0]);
+            for (String k : new String[]{"TMPDIR", "XKB_CONFIG_ROOT", "KYANITE_XLORIE", "KYANITE_PKG", "CLASSPATH", "LD_LIBRARY_PATH", "ANDROID_ROOT", "ANDROID_DATA"})
+                err.println("server: env " + k + "=" + System.getenv(k));
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void initEntryPoint() {
         ctx = createContext();
 
@@ -232,9 +260,14 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
         }
         if (libPath != null) {
             try {
+                java.io.File lf = new java.io.File(libPath);
+                System.err.println("server: loading " + libPath + " exists=" + lf.exists() + " size=" + lf.length());
                 System.load(libPath);
+                System.err.println("server: native library loaded");
             } catch (Exception | UnsatisfiedLinkError e) {
                 Log.e("CmdEntryPoint", "Failed to dlopen " + libPath, e);
+                System.err.println("server: dlopen failed: " + e);
+                e.printStackTrace();
                 System.err.println("Failed to load native library.");
                 System.exit(134);
             }

@@ -82,7 +82,9 @@ object DesktopManager {
         val m = missing(ctx)
         sb.append("state: ").append(state).append(if (message.isNotEmpty()) " ($message)" else "").append('\n')
         if (m.isNotEmpty()) sb.append("missing: ").append(m.joinToString()).append('\n')
-        synchronized(tail) { for (l in tail.takeLast(12)) sb.append(l).append('\n') }
+        sb.append('\n').append(DesktopDebug.report(ctx)).append('\n')
+        sb.append("--- log (also in /run/kyanite/desktop.log inside Kyanite) ---\n")
+        synchronized(tail) { for (l in tail.takeLast(70)) sb.append(l).append('\n') }
         return sb.toString().trim()
     }
 
@@ -189,7 +191,8 @@ object DesktopManager {
 
     private fun log(line: String) {
         Log.i(TAG, line)
-        synchronized(tail) { tail.addLast(line); while (tail.size > 60) tail.removeFirst() }
+        synchronized(tail) { tail.addLast(line); while (tail.size > 300) tail.removeFirst() }
+        DesktopDebug.append(app, line)
     }
 
     private fun setState(s: State, msg: String = "") {
@@ -330,7 +333,7 @@ object DesktopManager {
         File(tmp, ".X1-lock").delete()
 
         val cmd = listOf(
-            "/system/bin/app_process", "-Djava.class.path=${ctx.applicationInfo.sourceDir}", "/system/bin",
+            "/system/bin/app_process", "-Xnoimage-dex2oat", "/",
             "--nice-name=kyanite-x11", "com.termux.x11.CmdEntryPoint", ":1", "-ac"
         )
         val pb = ProcessBuilder(cmd).redirectErrorStream(true)
@@ -338,11 +341,13 @@ object DesktopManager {
         val env = pb.environment()
         env["TMPDIR"] = tmp.absolutePath
         env["XKB_CONFIG_ROOT"] = File(gui, "xkb").absolutePath
+        env["CLASSPATH"] = ctx.applicationInfo.sourceDir
         env["KYANITE_PKG"] = ctx.packageName
         env["KYANITE_XLORIE"] = File(Paths.nativeLibDir(ctx), DesktopAssets.XLORIE).absolutePath
         val proc = pb.start()
         xProc = proc
         pump("x11", proc) { code ->
+            DesktopDebug.nativeLog().lines().filter { it.isNotBlank() }.forEach { log("[x11-native] $it") }
             if (gen == generation && state == State.RUNNING) setState(State.FAILED, L.f("The X server stopped (%s)", code))
         }
 
@@ -351,7 +356,10 @@ object DesktopManager {
         val deadline = System.currentTimeMillis() + 20_000
         while (!sock.exists()) {
             if (gen != generation) return
-            if (!proc.isAlive) throw IllegalStateException(L.f("The X server did not start: %s", lastLines(3)))
+            if (!proc.isAlive) {
+                Thread.sleep(1200) // let the log readers finish
+                throw IllegalStateException(L.f("The X server stopped at start. Settings > Desktop > Show diagnostics has the details. (%s)", lastLines(1)))
+            }
             if (System.currentTimeMillis() > deadline) throw IllegalStateException(L.t("The X server did not start in time"))
             Thread.sleep(100)
         }

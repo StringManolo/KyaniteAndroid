@@ -166,10 +166,14 @@ public class LorieView extends FrameLayout implements InputStub {
             LorieView.this.sendKeyEvent(0, k, true);
             LorieView.this.sendKeyEvent(0, k, false);
         }
-
+        /*
         void sendKeysWithoutCtrlAlt(Runnable keys) {
             else
                 keys.run();
+        }*/
+
+        void sendKeysWithoutCtrlAlt(Runnable keys) {
+          keys.run();
         }
 
         @Override public boolean deleteSurroundingText(int beforeLength, int afterLength) {

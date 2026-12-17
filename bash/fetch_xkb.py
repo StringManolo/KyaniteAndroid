@@ -44,7 +44,7 @@ def find(arch):
 def main():
     out = Path(sys.argv[1]).resolve()
     f = None
-    for arch in ("aarch64", "all", "arm"):  # the data is architecture independent: any index that has it will do
+    for arch in ("aarch64", "all", "arm"):
         f = find(arch)
         if f:
             break
@@ -58,9 +58,19 @@ def main():
     (work / "x").mkdir()
     (work / "p.deb").write_bytes(data)
     subprocess.check_call(["dpkg-deb", "-x", str(work / "p.deb"), str(work / "x")])
-    src = next(iter((work / "x").glob("**/share/X11/xkb")), None)
-    if not src or not (src / "rules").exists():
-        sys.exit("usr/share/X11/xkb not found in the package")
+
+    # La ruta real puede ser share/X11/xkb (symlink) o share/xkeyboard-config-2
+    candidates = list((work / "x").glob("**/share/X11/xkb")) + \
+                 list((work / "x").glob("**/share/xkeyboard-config-2"))
+    src = None
+    for p in candidates:
+        real = p.resolve() if p.is_symlink() else p
+        if (real / "rules").exists():
+            src = real
+            break
+    if not src:
+        sys.exit("usr/share/X11/xkb (o share/xkeyboard-config-2) not found in the package")
+
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(src, out, symlinks=False)
     Path("build-info").mkdir(exist_ok=True)

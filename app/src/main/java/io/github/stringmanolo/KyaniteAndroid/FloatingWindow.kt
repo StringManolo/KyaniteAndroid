@@ -241,6 +241,13 @@ class FloatingWindow(private val ctx: Context, private val host: Host) : Desktop
                 if (hasWindowFocus && this@FloatingWindow.wantKeyboard) this@FloatingWindow.showIme()
             }
 
+            // While the desktop is shown the terminal (which used to take the focus on touch) is hidden: take it here instead
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN && !this@FloatingWindow.windowFocusable &&
+                    this@FloatingWindow.desktopHost != null) this@FloatingWindow.setWindowFocusable(true)
+                return super.dispatchTouchEvent(ev)
+            }
+
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK) {
                     if (event.action == KeyEvent.ACTION_UP) this@FloatingWindow.setWindowFocusable(false)

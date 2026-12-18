@@ -774,6 +774,12 @@ public class LorieView extends FrameLayout implements InputStub {
         activity.mInputHandler.refreshInputDevices();
     }
 
+    /** Without this the system treats the view as not editable and never attaches the soft keyboard to it. */
+    @Override
+    public boolean onCheckIsTextEditor() {
+        return true;
+    }
+
     @Override
     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         if (activity.prefs.enforceCharBasedInput.get())

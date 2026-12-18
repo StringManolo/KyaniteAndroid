@@ -464,23 +464,27 @@ class FloatingWindow(private val ctx: Context, private val host: Host) : Desktop
         wantKeyboard = true
         if (!windowFocusable) setWindowFocusable(true)   // wantKeyboard is reset by setWindowFocusable(false) only
         wantKeyboard = true
-        terminalView.requestFocus()
+        imeTarget().requestFocus()
         if (root.hasWindowFocus()) showIme()             // otherwise onWindowFocusChanged does it
     }
 
+    /** The view the keyboard types into: the desktop's X11 view while the desktop is shown (the terminal is hidden then), else the terminal. */
+    private fun imeTarget(): View = desktopHost?.client?.lorieView ?: terminalView
+
     private fun showIme() {
         wantKeyboard = false
-        terminalView.requestFocus()
+        val target = imeTarget()
+        target.requestFocus()
         val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         fun attempt() {
             if (!isShown) return
-            imm.restartInput(terminalView)
-            if (!imm.showSoftInput(terminalView, InputMethodManager.SHOW_IMPLICIT)) imm.showSoftInput(terminalView, 0)
-            if (Build.VERSION.SDK_INT >= 30) terminalView.windowInsetsController?.show(WindowInsets.Type.ime())
+            imm.restartInput(target)
+            if (!imm.showSoftInput(target, InputMethodManager.SHOW_IMPLICIT)) imm.showSoftInput(target, 0)
+            if (Build.VERSION.SDK_INT >= 30) target.windowInsetsController?.show(WindowInsets.Type.ime())
         }
         // the IME service needs a moment to see the new window focus: try now and again shortly after
-        terminalView.post { attempt() }
-        terminalView.postDelayed({ attempt() }, 250)
+        target.post { attempt() }
+        target.postDelayed({ attempt() }, 250)
     }
 
     // ------------------------------------------------------------------ selection / "More" bar

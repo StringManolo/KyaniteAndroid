@@ -9,7 +9,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -29,6 +31,7 @@ class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter
     private var host: X11Host? = null
     private var shown = false
     private var focusable = false
+    private var wantKeyboard = false
 
     init {
         val dm = ctx.resources.displayMetrics
@@ -59,7 +62,7 @@ class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter
             text = label; textSize = 16f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#E8F7FA"))
             setOnClickListener { onClick() }
         }.also { bar.addView(it, LinearLayout.LayoutParams(dp(40), dp(34))) }
-        button("⌨") { host?.toggleKeyboard(); setFocusable(true) }
+        button("⌨") { toggleKeyboard() }
         button("⛶") { switchTo(DesktopManager.Show.FULLSCREEN) }
         button("▣") { switchTo(DesktopManager.Show.NORMAL) }
         button("✕") { Cfg.guiEnabled = false; DesktopManager.apply(ctx, false) }
@@ -112,6 +115,8 @@ class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter
             if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) setFocusable(false)
             false
         }
+        // the keyboard can only be shown once the window really has the focus (it is created without it)
+        root.viewTreeObserver.addOnWindowFocusChangeListener { has -> if (has && wantKeyboard) showIme() }
     }
 
     private fun dp(v: Int) = (v * dp).toInt()
@@ -121,9 +126,47 @@ class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter
         DesktopManager.apply(ctx, false)
     }
 
+    /** The ⌨ button: the window is not focusable by default, so it must first become focusable and get the focus; only then does the IME attach. */
+    private fun toggleKeyboard() {
+        val v = host?.client?.lorieView ?: return
+        val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val visible = Build.VERSION.SDK_INT >= 30 && v.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+        if (visible) {
+            wantKeyboard = false
+            imm.hideSoftInputFromWindow(v.windowToken, 0)
+            return
+        }
+        wantKeyboard = true
+        if (!focusable) setFocusable(true)      // setFocusable(true) leaves wantKeyboard alone
+        v.requestFocus()
+        if (root.hasWindowFocus()) showIme()    // otherwise the window focus listener does it
+    }
+
+    private fun showIme() {
+        wantKeyboard = false
+        val v = host?.client?.lorieView ?: return
+        v.requestFocus()
+        val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        fun attempt() {
+            if (!shown || host == null) return
+            imm.restartInput(v)
+            if (!imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)) imm.showSoftInput(v, 0)
+            if (Build.VERSION.SDK_INT >= 30) v.windowInsetsController?.show(WindowInsets.Type.ime())
+        }
+        // the IME service needs a moment to see the new window focus: try now and again shortly after
+        v.post { attempt() }
+        v.postDelayed({ attempt() }, 250)
+    }
+
     private fun setFocusable(on: Boolean) {
         if (focusable == on || !shown) return
         focusable = on
+        if (!on) {
+            wantKeyboard = false
+            host?.client?.lorieView?.let {
+                (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0)
+            }
+        }
         lp.flags = if (on) lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         else lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         update()

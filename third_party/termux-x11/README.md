@@ -17,4 +17,6 @@ above, update `SHA256SUMS`.
 Check that every native method `libXlorie.so` registers (RegisterNatives in `JNI_OnLoad`, one table per class: `LorieView`,
 `LorieView$CriticalNativeProbe`, `MainActivity`, `CmdEntryPoint`) is declared in the matching Java class here; a missing one
 makes the X server abort with exit 134 (`NoSuchMethodError` in `System.load`). `MainActivity` needs
-`nativeSetLaunchWindowingModeFreeform(Object)`.
+`nativeSetLaunchWindowingModeFreeform(Object)`. `nativeInit` also looks up, on `MainActivity`, `clientConnectedStateChanged()` and the
+`long lastServerHeartbeat` field (a missing one aborts the app with SIGABRT), and on `LorieView` the `activity` field and the
+`resetIme`, `setRendererViewport`, `requestClipboard`, `setClipboardText` and `onSyncReply` methods.

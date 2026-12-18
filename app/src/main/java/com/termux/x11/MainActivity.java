@@ -48,6 +48,28 @@ public class MainActivity extends ContextWrapper {
     @SuppressWarnings("unused")
     private static native void nativeSetLaunchWindowingModeFreeform(Object activityOptions);
 
+    /**
+     * Looked up by name by libXlorie.so's nativeInit (GetFieldID on this class) and written by the native code
+     * (SetLongField on LorieView.activity) as the X server's heartbeat. Nothing in Java has to read it, but it has to
+     * exist: a missing field leaves a pending NoSuchFieldError and the app aborts in LorieView's constructor.
+     */
+    @SuppressWarnings("unused")
+    volatile long lastServerHeartbeat;
+
+    /**
+     * Called by libXlorie.so (nativeInit looks it up with GetMethodID on this class, and calls it on LorieView.activity)
+     * when the X connection of the view comes or goes, from a native thread. If it is missing nativeInit calls
+     * JNI FatalError ("method clientConnectedStateChanged ()V not found") and the whole app dies with SIGABRT.
+     */
+    @SuppressWarnings("unused")
+    void clientConnectedStateChanged() {
+        handler.post(() -> {
+            if (destroyed || lorieView == null)
+                return;
+            callbacks.onConnectionChanged(lorieView.connected());
+        });
+    }
+
     public interface Callbacks {
         /** The X server asked to close the window (e.g. the "exit" action of a gesture). */
         void onExitRequested();

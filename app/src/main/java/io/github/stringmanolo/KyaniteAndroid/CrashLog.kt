@@ -45,7 +45,7 @@ object CrashLog {
         if (!m.exists()) return false
         val since = try { m.readText().trim() } catch (_: Exception) { "?" }
         m.delete()
-        val log = DesktopDebug.nativeLog(lines = 160, count = 1500)
+        val log = compact(DesktopDebug.nativeLog(lines = 500, count = 3000))
         val crashed = CRASH_SIGNS.any { log.contains(it) }
         append(ctx, "=== The app stopped while the desktop was on (desktop started $since; found at ${now()}) ===\n" +
             (if (crashed) "" else "(no crash in the Android log: the system or the user ended the app)\n") + log)
@@ -54,10 +54,27 @@ object CrashLog {
         return true
     }
 
+    /** The last crash only, from its start (signal, abort message, first frames) and without the runtime's own frames. */
     fun last(ctx: Context): String = try {
         val f = File(dir(ctx), FILE)
-        if (f.isFile) f.readText().takeLast(9000) else ""
+        if (!f.isFile) "" else {
+            val t = f.readText()
+            val i = maxOf(t.lastIndexOf("=== The app stopped"), t.lastIndexOf("[app-crash"))
+            compact(t.substring(maxOf(i, 0))).take(9000)
+        }
     } catch (_: Exception) { "" }
+
+    private val NOISE = listOf(
+        "libart.so", "/system/framework/", "boot.oat", "boot-framework.oat", "jit-cache",
+        "libandroid_runtime.so", "app_process64", "__libc_init"
+    )
+    private val MEMORY_DUMP = Regex("\\(\\d+\\):\\s+[0-9a-f]{8,}\\s")
+    private val TIME_PREFIX = Regex("^\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d+ ")
+
+    /** Drops what never helps (ART / framework frames, memory dumps) and the timestamps; safe to apply twice. */
+    fun compact(raw: String): String = raw.lines()
+        .filter { l -> NOISE.none { l.contains(it) } && !MEMORY_DUMP.containsMatchIn(l) }
+        .joinToString("\n") { TIME_PREFIX.replace(it, "").take(230) }
 
     private fun append(ctx: Context, text: String) {
         val f = File(dir(ctx), FILE)

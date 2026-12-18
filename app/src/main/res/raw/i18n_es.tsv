@@ -656,3 +656,53 @@ Allowed clients (addresses or ranges, empty = anybody)	Clientes permitidos (dire
 Only for these clients (incoming traffic)	Solo para estos clientes (tráfico entrante)
 Clients: %s	Clientes: %s
 Inbound ports could not start: %s	Los puertos de entrada no pudieron iniciarse: %s
+# Desktop (GUI) tab
+Desktop	Escritorio
+This build does not include: %s	Esta versión no incluye: %s
+Enable the GUI (experimental): Openbox desktop with panels	Activar la GUI (experimental): escritorio Openbox con paneles
+The desktop runs next to your terminal session (System or LiveCD, not the VM) and starts with it. The first time the GUI is switched on its files are unpacked and Openbox is installed in the system with kpkg (network needed).	El escritorio se ejecuta junto a tu sesión de terminal (Sistema o LiveCD, no la VM) y arranca con ella. La primera vez que se activa la GUI se descomprimen sus archivos y se instala Openbox en el sistema con kpkg (hace falta red).
+Status:	Estado:
+Off	Apagado
+Starting	Iniciando
+Failed	Falló
+Refresh status	Actualizar estado
+How it opens	Cómo se abre
+Normal: uses Kyanite's current window until the GUI is switched off	Normal: usa la ventana actual de Kyanite hasta que se desactive la GUI
+Windowed: its own floating window (the terminal can be fullscreen or floating)	Ventana: su propia ventana flotante (el terminal puede estar a pantalla completa o flotante)
+Fullscreen: its own full-screen window	Pantalla completa: su propia ventana a pantalla completa
+✗ A floating window needs "Display over other apps".	✗ Una ventana flotante necesita «Mostrar sobre otras apps».
+Panels and wallpapers	Paneles y fondos de pantalla
+Theme	Tema
+Web Security Dojo (dark top, light bottom)	Web Security Dojo (arriba oscuro, abajo claro)
+Kyanite (blue)	Kyanite (azul)
+Size of panels and menus	Tamaño de paneles y menús
+Top panel (menus, clock)	Panel superior (menús, reloj)
+Bottom panel (windows, desktops)	Panel inferior (ventanas, escritorios)
+Open a terminal when the desktop starts	Abrir un terminal al iniciar el escritorio
+Change the wallpaper automatically	Cambiar el fondo de pantalla automáticamente
+Wallpaper interval	Intervalo del fondo de pantalla
+Wallpaper mode	Modo del fondo de pantalla
+Blurred background (whole picture)	Fondo desenfocado (imagen completa)
+Fill the screen	Rellenar la pantalla
+Fit inside	Ajustar dentro
+Touch input	Entrada táctil
+Touchpad (drag moves the pointer)	Panel táctil (arrastrar mueve el puntero)
+Touchscreen (tap clicks where you tap)	Pantalla táctil (tocar hace clic donde tocas)
+Raw touch for X programs	Toque directo para programas X
+Applies the next time the desktop opens	Se aplica la próxima vez que se abra el escritorio
+Tools	Herramientas
+Restart the desktop	Reiniciar el escritorio
+Show diagnostics	Mostrar diagnóstico
+Copied	Copiado
+To use the desktop from the terminal (DISPLAY=:1, the kyanite-desktop command) restart the terminal session after switching the GUI on. Edit ~/.config/kyanite/desktop.conf inside Kyanite for more options; lines below the block written by this screen win.	Para usar el escritorio desde el terminal (DISPLAY=:1, el comando kyanite-desktop) reinicia la sesión de terminal después de activar la GUI. Edita ~/.config/kyanite/desktop.conf dentro de Kyanite para más opciones; las líneas bajo el bloque escrito por esta pantalla tienen prioridad.
+Preparing the desktop…	Preparando el escritorio…
+Installing Openbox (first run)…	Instalando Openbox (primera vez)…
+Needs "Display over other apps" (Settings > Desktop)	Requiere «Mostrar sobre otras apps» (Ajustes > Escritorio)
+The X server stopped (%s)	El servidor X se detuvo (%s)
+The X server stopped at start. Settings > Desktop > Show diagnostics has the details. (%s)	El servidor X se detuvo al arrancar. Ajustes > Escritorio > Mostrar diagnóstico tiene los detalles. (%s)
+The X server did not start in time	El servidor X no arrancó a tiempo
+Could not install Openbox (%s). Is the network allowed?	No se pudo instalar Openbox (%s). ¿Está permitida la red?
+The launch agent did not start: %s	El agente de arranque no se inició: %s
+The launch agent did not start in time	El agente de arranque no se inició a tiempo
+The desktop stopped (%s)	El escritorio se detuvo (%s)
+The app crashed while the desktop was on. The GUI was switched off; see Settings > Desktop > Show diagnostics.	La app se cerró por un error mientras el escritorio estaba activo. La GUI se desactivó; mira Ajustes > Escritorio > Mostrar diagnóstico.

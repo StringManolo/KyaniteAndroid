@@ -271,12 +271,18 @@ class SettingsActivity : Activity() {
             ui.note(p, L.f("This build does not include: %s", miss.joinToString()), 6)
             return p
         }
-        ui.check(p, "Enable the GUI (Openbox desktop with panels)", Cfg.guiEnabled) { on ->
+        ui.check(p, "Enable the GUI (experimental): Openbox desktop with panels", Cfg.guiEnabled) { on ->
             Cfg.guiEnabled = on; sendGui(false); show("gui")
         }
         ui.note(p, "The desktop runs next to your terminal session (System or LiveCD, not the VM) and starts with it. The first time the GUI is switched on its files are unpacked and Openbox is installed in the system with kpkg (network needed).")
         val st = DesktopManager.state
-        ui.note(p, L.t("Status:") + " " + st.name + (DesktopManager.message.takeIf { it.isNotEmpty() }?.let { " - $it" } ?: ""), 8)
+        val stLabel = when (st) {
+            DesktopManager.State.OFF -> "Off"
+            DesktopManager.State.STARTING -> "Starting"
+            DesktopManager.State.RUNNING -> "Running"
+            DesktopManager.State.FAILED -> "Failed"
+        }
+        ui.note(p, L.t("Status:") + " " + L.t(stLabel) + (DesktopManager.message.takeIf { it.isNotEmpty() }?.let { " - " + L.t(it) } ?: ""), 8)
         ui.button(p, "Refresh status", 2) { show("gui") }
 
         ui.header(p, "How it opens")
@@ -315,7 +321,7 @@ class SettingsActivity : Activity() {
         ui.check(p, "Change the wallpaper automatically", Cfg.guiWallAuto) { Cfg.guiWallAuto = it; sendGui(true) }
         ui.label(p, "Wallpaper interval")
         val mins = listOf(1, 5, 15, 30, 60)
-        ui.spinner(p, mins.map { "$it min" }, mins.indexOf(Cfg.guiWallMinutes).let { if (it < 0) 1 else it }) {
+        ui.spinner(p, mins.map { L.f("%d min", it) }, mins.indexOf(Cfg.guiWallMinutes).let { if (it < 0) 1 else it }) {
             Cfg.guiWallMinutes = mins[it]; sendGui(true)
         }
         ui.label(p, "Wallpaper mode")
@@ -337,8 +343,8 @@ class SettingsActivity : Activity() {
         ui.button(p, "Show diagnostics", 4) {
             val report = DesktopManager.diagnose(this)
             android.app.AlertDialog.Builder(this).setTitle(L.t("Desktop")).setMessage(report)
-                .setPositiveButton("OK", null)
-                .setNeutralButton("Copy") { _, _ ->
+                .setPositiveButton(L.t("OK"), null)
+                .setNeutralButton(L.t("Copy")) { _, _ ->
                     val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("Kyanite desktop diagnostics", report))
                     ui.toast("Copied")

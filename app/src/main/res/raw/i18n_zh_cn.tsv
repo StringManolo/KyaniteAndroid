@@ -656,3 +656,53 @@ Allowed clients (addresses or ranges, empty = anybody)	允许的客户端（地�
 Only for these clients (incoming traffic)	仅适用于这些客户端（入站流量）
 Clients: %s	客户端：%s
 Inbound ports could not start: %s	入站端口无法启动：%s
+# Desktop (GUI) tab
+Desktop	桌面
+This build does not include: %s	此版本不包含：%s
+Enable the GUI (experimental): Openbox desktop with panels	启用 GUI（实验性）：带面板的 Openbox 桌面
+The desktop runs next to your terminal session (System or LiveCD, not the VM) and starts with it. The first time the GUI is switched on its files are unpacked and Openbox is installed in the system with kpkg (network needed).	桌面与终端会话（系统或 LiveCD，不含虚拟机）一同运行并随之启动。首次开启 GUI 时会解压其文件，并通过 kpkg 在系统中安装 Openbox（需要网络）。
+Status:	状态：
+Off	已关闭
+Starting	正在启动
+Failed	失败
+Refresh status	刷新状态
+How it opens	打开方式
+Normal: uses Kyanite's current window until the GUI is switched off	普通：使用 Kyanite 当前窗口，直到关闭 GUI
+Windowed: its own floating window (the terminal can be fullscreen or floating)	窗口：独立的悬浮窗口（终端可以全屏或悬浮）
+Fullscreen: its own full-screen window	全屏：独立的全屏窗口
+✗ A floating window needs "Display over other apps".	✗ 悬浮窗口需要“显示在其他应用上层”权限。
+Panels and wallpapers	面板与壁纸
+Theme	主题
+Web Security Dojo (dark top, light bottom)	Web Security Dojo（上深下浅）
+Kyanite (blue)	Kyanite（蓝色）
+Size of panels and menus	面板和菜单大小
+Top panel (menus, clock)	顶部面板（菜单、时钟）
+Bottom panel (windows, desktops)	底部面板（窗口、桌面）
+Open a terminal when the desktop starts	桌面启动时打开终端
+Change the wallpaper automatically	自动更换壁纸
+Wallpaper interval	壁纸更换间隔
+Wallpaper mode	壁纸模式
+Blurred background (whole picture)	模糊背景（完整图片）
+Fill the screen	填满屏幕
+Fit inside	适应屏幕
+Touch input	触控输入
+Touchpad (drag moves the pointer)	触控板（拖动移动指针）
+Touchscreen (tap clicks where you tap)	触摸屏（点击所触位置）
+Raw touch for X programs	为 X 程序提供原始触控
+Applies the next time the desktop opens	下次打开桌面时生效
+Tools	工具
+Restart the desktop	重启桌面
+Show diagnostics	显示诊断信息
+Copied	已复制
+To use the desktop from the terminal (DISPLAY=:1, the kyanite-desktop command) restart the terminal session after switching the GUI on. Edit ~/.config/kyanite/desktop.conf inside Kyanite for more options; lines below the block written by this screen win.	要在终端中使用桌面（DISPLAY=:1，命令 kyanite-desktop），请在开启 GUI 后重启终端会话。可在 Kyanite 内编辑 ~/.config/kyanite/desktop.conf 以获得更多选项；本界面所写代码块下方的行优先生效。
+Preparing the desktop…	正在准备桌面…
+Installing Openbox (first run)…	正在安装 Openbox（首次运行）…
+Needs "Display over other apps" (Settings > Desktop)	需要“显示在其他应用上层”权限（设置 > 桌面）
+The X server stopped (%s)	X 服务器已停止（%s）
+The X server stopped at start. Settings > Desktop > Show diagnostics has the details. (%s)	X 服务器在启动时停止。详情见 设置 > 桌面 > 显示诊断信息。（%s）
+The X server did not start in time	X 服务器未能及时启动
+Could not install Openbox (%s). Is the network allowed?	无法安装 Openbox（%s）。是否允许使用网络？
+The launch agent did not start: %s	启动代理未能启动：%s
+The launch agent did not start in time	启动代理未能及时启动
+The desktop stopped (%s)	桌面已停止（%s）
+The app crashed while the desktop was on. The GUI was switched off; see Settings > Desktop > Show diagnostics.	桌面运行时应用崩溃了。GUI 已被关闭；请查看 设置 > 桌面 > 显示诊断信息。

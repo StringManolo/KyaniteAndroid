@@ -656,3 +656,53 @@ Allowed clients (addresses or ranges, empty = anybody)	Разрешённые к
 Only for these clients (incoming traffic)	Только для этих клиентов (входящий трафик)
 Clients: %s	Клиенты: %s
 Inbound ports could not start: %s	Входящие порты не удалось запустить: %s
+# Desktop (GUI) tab
+Desktop	Рабочий стол
+This build does not include: %s	В этой сборке отсутствует: %s
+Enable the GUI (experimental): Openbox desktop with panels	Включить GUI (экспериментально): рабочий стол Openbox с панелями
+The desktop runs next to your terminal session (System or LiveCD, not the VM) and starts with it. The first time the GUI is switched on its files are unpacked and Openbox is installed in the system with kpkg (network needed).	Рабочий стол работает рядом с сеансом терминала (Система или LiveCD, не ВМ) и запускается вместе с ним. При первом включении GUI его файлы распаковываются, а Openbox устанавливается в систему через kpkg (нужна сеть).
+Status:	Состояние:
+Off	Выключен
+Starting	Запускается
+Failed	Ошибка
+Refresh status	Обновить состояние
+How it opens	Как открывается
+Normal: uses Kyanite's current window until the GUI is switched off	Обычный: использует текущее окно Kyanite, пока GUI не будет выключен
+Windowed: its own floating window (the terminal can be fullscreen or floating)	В окне: собственное плавающее окно (терминал может быть полноэкранным или плавающим)
+Fullscreen: its own full-screen window	Полный экран: собственное полноэкранное окно
+✗ A floating window needs "Display over other apps".	✗ Для плавающего окна нужно разрешение «Поверх других приложений».
+Panels and wallpapers	Панели и обои
+Theme	Тема
+Web Security Dojo (dark top, light bottom)	Web Security Dojo (тёмная верхняя, светлая нижняя)
+Kyanite (blue)	Kyanite (синяя)
+Size of panels and menus	Размер панелей и меню
+Top panel (menus, clock)	Верхняя панель (меню, часы)
+Bottom panel (windows, desktops)	Нижняя панель (окна, рабочие столы)
+Open a terminal when the desktop starts	Открывать терминал при запуске рабочего стола
+Change the wallpaper automatically	Менять обои автоматически
+Wallpaper interval	Интервал смены обоев
+Wallpaper mode	Режим обоев
+Blurred background (whole picture)	Размытый фон (вся картинка)
+Fill the screen	Заполнить экран
+Fit inside	Вписать
+Touch input	Сенсорный ввод
+Touchpad (drag moves the pointer)	Тачпад (перетаскивание двигает указатель)
+Touchscreen (tap clicks where you tap)	Сенсорный экран (касание — клик в месте касания)
+Raw touch for X programs	Необработанный ввод касаний для программ X
+Applies the next time the desktop opens	Применится при следующем открытии рабочего стола
+Tools	Инструменты
+Restart the desktop	Перезапустить рабочий стол
+Show diagnostics	Показать диагностику
+Copied	Скопировано
+To use the desktop from the terminal (DISPLAY=:1, the kyanite-desktop command) restart the terminal session after switching the GUI on. Edit ~/.config/kyanite/desktop.conf inside Kyanite for more options; lines below the block written by this screen win.	Чтобы использовать рабочий стол из терминала (DISPLAY=:1, команда kyanite-desktop), перезапустите сеанс терминала после включения GUI. Отредактируйте ~/.config/kyanite/desktop.conf в Kyanite, чтобы получить больше параметров; строки ниже блока, записанного этим экраном, имеют приоритет.
+Preparing the desktop…	Подготовка рабочего стола…
+Installing Openbox (first run)…	Установка Openbox (первый запуск)…
+Needs "Display over other apps" (Settings > Desktop)	Нужно разрешение «Поверх других приложений» (Настройки > Рабочий стол)
+The X server stopped (%s)	X-сервер остановился (%s)
+The X server stopped at start. Settings > Desktop > Show diagnostics has the details. (%s)	X-сервер остановился при запуске. Подробности: Настройки > Рабочий стол > Показать диагностику. (%s)
+The X server did not start in time	X-сервер не запустился вовремя
+Could not install Openbox (%s). Is the network allowed?	Не удалось установить Openbox (%s). Разрешена ли сеть?
+The launch agent did not start: %s	Агент запуска не стартовал: %s
+The launch agent did not start in time	Агент запуска не стартовал вовремя
+The desktop stopped (%s)	Рабочий стол остановился (%s)
+The app crashed while the desktop was on. The GUI was switched off; see Settings > Desktop > Show diagnostics.	Приложение аварийно завершилось при включённом рабочем столе. GUI выключен; см. Настройки > Рабочий стол > Показать диагностику.

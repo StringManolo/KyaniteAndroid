@@ -342,7 +342,7 @@ object DesktopManager {
         File(tmp, ".X1-lock").delete()
 
         val cmd = listOf(
-            "/system/bin/app_process", "-Xnoimage-dex2oat", "/",
+            Paths.appProcess(), "-Xnoimage-dex2oat", "/",
             "--nice-name=kyanite-x11", "com.termux.x11.CmdEntryPoint", ":1", "-ac"
         )
         val pb = ProcessBuilder(cmd).redirectErrorStream(true)

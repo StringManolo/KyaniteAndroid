@@ -35,6 +35,18 @@ object Paths {
     fun fakeProcDir(ctx: Context) = File(ctx.filesDir, "fakeproc")
     fun nativeLibDir(ctx: Context): String = ctx.applicationInfo.nativeLibraryDir
 
+    /**
+     * The app_process of the same bitness as this app. The X server runs inside it and loads the app's own native
+     * libraries (lib/arm for a 32-bit app, lib/arm64 for a 64-bit one); a 64-bit app_process cannot load a 32-bit
+     * libXlorie.so ("is 32-bit instead of 64-bit") and the other way round. A 32-bit build (armeabi-v7a) is a 32-bit
+     * process even on a 64-bit phone, so the plain /system/bin/app_process (64-bit there) is the wrong one.
+     */
+    fun appProcess(): String {
+        if (android.os.Build.VERSION.SDK_INT < 23) return "/system/bin/app_process"
+        val want = if (android.os.Process.is64Bit()) "/system/bin/app_process64" else "/system/bin/app_process32"
+        return if (java.io.File(want).exists()) want else "/system/bin/app_process"
+    }
+
     // ---- desktop (GUI)
     /** The unpacked GUI pack (xkb data, wallpapers, the rootfs build of kyanite-desktop); see [DesktopAssets]. */
     fun guiDir(ctx: Context) = File(ctx.filesDir, "gui")

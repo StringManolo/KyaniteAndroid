@@ -40,7 +40,7 @@ object DesktopDebug {
         val tmp = Paths.x11TmpDir(ctx)
         val sock = Paths.x11Socket(ctx)
         sb.append("TMPDIR ${tmp.absolutePath} dir=${tmp.isDirectory}; socket exists=${sock.exists()}, path length ${sock.absolutePath.length} (limit 107)\n")
-        sb.append("app_process: ").append(File("/system/bin/app_process").exists()).append(", apk ${ctx.applicationInfo.sourceDir}\n")
+        sb.append("app_process: ${Paths.appProcess()} exists=${File(Paths.appProcess()).exists()}, app is ${if (android.os.Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit()) "64" else "32"}-bit, libs ${Paths.nativeLibDir(ctx)}, apk ${ctx.applicationInfo.sourceDir}\n")
         sb.append("free space in files/: ${ctx.filesDir.usableSpace / (1024 * 1024)} MB\n")
         return sb.toString()
     }

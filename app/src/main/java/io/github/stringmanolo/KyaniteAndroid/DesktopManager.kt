@@ -225,6 +225,7 @@ object DesktopManager {
                 val root = p.root!!
                 DesktopAssets.ensureUnpacked(ctx, progress)
                 DesktopAssets.installIntoRoot(ctx, root)
+                DesktopAssets.installDepsIntoRoot(ctx, root, progress) // Openbox from the APK; installDependencies() is the fallback
                 writeConfig(root)
                 if (gen != generation) return@Thread
 

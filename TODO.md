@@ -20,6 +20,7 @@
 
 ### QOL
 - Add docu for all the firewall tab
+- Fix the transparency, rotate, etc on the GUI normal mode.
 
 ### Distribution
 - Add fastlanes

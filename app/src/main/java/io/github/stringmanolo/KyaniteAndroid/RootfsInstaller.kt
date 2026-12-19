@@ -39,7 +39,7 @@ class RootfsInstaller(private val ctx: Context) {
      */
     fun extractTarStream(
         stream: InputStream, root: File, onProgress: (Int, String) -> Unit,
-        bytesRead: (() -> Long)?, total: Long, setup: Boolean
+        bytesRead: (() -> Long)?, total: Long, setup: Boolean, keepExisting: Boolean = false
     ) {
         root.mkdirs()
         var last = 0L
@@ -47,7 +47,7 @@ class RootfsInstaller(private val ctx: Context) {
         TarArchiveInputStream(stream).use { tar ->
             var e: TarArchiveEntry? = tar.nextTarEntry
             while (e != null) {
-                extract(tar, e, root)
+                extract(tar, e, root, keepExisting)
                 n++
                 val now = System.currentTimeMillis()
                 if (now - last > 150) {
@@ -62,10 +62,12 @@ class RootfsInstaller(private val ctx: Context) {
         onProgress(100, "done")
     }
 
-    private fun extract(tar: TarArchiveInputStream, e: TarArchiveEntry, root: File) {
+    private fun extract(tar: TarArchiveInputStream, e: TarArchiveEntry, root: File, keepExisting: Boolean = false) {
         val rel = e.name.removePrefix("./").trimEnd('/')
         if (rel.isEmpty() || rel.split('/').any { it == ".." }) return
         val out = File(root, rel)
+        // keepExisting: leave everything the system already has untouched (files, links AND directory modes)
+        if (keepExisting && FsUtil.exists(out)) return
         val mode = e.mode and 0xFFF
         try {
             when {

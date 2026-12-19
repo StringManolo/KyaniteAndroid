@@ -28,8 +28,11 @@ A floating window needs "Display over other apps". The floating desktop window's
 1. `assets/gui/gui.tar.xz` (xz -9e: keyboard data, wallpapers, the rootfs build of `kyanite-desktop`) is unpacked to
    `files/gui` - only then, and only when the shipped pack changed.
 2. The binary and wallpapers are installed into the running system (`/usr/local/bin`, `/usr/share/kyanite-desktop`).
-3. If Openbox is missing: `kyanite-desktop deps` runs **inside** the system and installs `curl openbox xterm` with
-   kpkg (network needed; the firewall applies as for the terminal).
+3. If Openbox is missing, `assets/gui/deps.tar.xz` (Openbox, curl, xterm and their Debian dependencies for this ABI,
+   built in CI by KyaniteDesktop's `gui-deps` workflow with kpkg) is unpacked into the system without replacing anything
+   that exists: no network, seconds instead of minutes. Releases without that file fall back to
+   `kyanite-desktop deps`, which runs **inside** the system and installs `curl openbox xterm` with kpkg (network
+   needed; the firewall applies as for the terminal).
 4. X server, agent and native shell start; the chosen window shows the desktop.
 
 Restart the terminal session once after switching the GUI on, to get `DISPLAY=:1` and the sockets in the terminal

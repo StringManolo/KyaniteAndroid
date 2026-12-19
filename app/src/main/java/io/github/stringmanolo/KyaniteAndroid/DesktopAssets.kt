@@ -24,6 +24,9 @@ import java.io.FileOutputStream
 object DesktopAssets {
     const val PACK = "gui/gui.tar.xz"
     private const val PACK_ID = "gui/gui.id"
+    /** Openbox + curl + xterm and their Debian dependencies for this ABI (optional, see installDepsIntoRoot). */
+    const val DEPS = "gui/deps.tar.xz"
+    private val DEPS_MANUAL = listOf("curl", "openbox", "xterm")
     const val XLORIE = "libXlorie.so"
     const val DESKTOP = "libkyanite-desktop.so"
 
@@ -103,5 +106,53 @@ object DesktopAssets {
         File(root, "run/kyanite").mkdirs()
         File(root, "root/.config/kyanite").mkdirs()
         File(root, "root/Pictures/Wallpapers").mkdirs()
+    }
+
+    private fun hasOpenbox(root: File) =
+        FsUtil.exists(File(root, "usr/bin/openbox")) || FsUtil.exists(File(root, "bin/openbox"))
+
+    /**
+     * Puts the pre-built Openbox pack (the exact output of `kpkg add curl openbox xterm`, made in CI) into the system,
+     * so the first run needs no network and no package resolution. Returns true when Openbox is there afterwards.
+     *
+     *  - does nothing when Openbox is already installed, or when this build ships no pack (older releases): the caller
+     *    then falls back to `kyanite-desktop deps` (kpkg), as before.
+     *  - never overwrites a file the system already has (the user may run other library versions),
+     *  - the pack carries the kpkg records of its packages (var/lib/kpkg/pkgs/<name>/), so `kpkg del / upgrade /
+     *    audit` keep working on them. If the system has a "manual" list, the three requested packages are added to
+     *    it (otherwise `kpkg autoremove` would treat Openbox as an orphan).
+     */
+    fun installDepsIntoRoot(ctx: Context, root: File, progress: Progress): Boolean {
+        if (hasOpenbox(root)) return true
+        if (!hasAsset(ctx, DEPS)) return false
+        progress(0, "Installing Openbox (no download)…")
+        try {
+            ctx.assets.open(DEPS, AssetManager.ACCESS_STREAMING).use { raw ->
+                val total = raw.available().toLong().coerceAtLeast(1L)
+                val counting = CountingInputStream(raw)
+                val tar = XZCompressorInputStream(BufferedInputStream(counting, 1 shl 16))
+                RootfsInstaller(ctx).extractTarStream(tar, root, progress, { counting.bytesRead }, total, false, true)
+            }
+        } catch (t: Throwable) {
+            // nothing the system already had was replaced; drop the half-installed binary so the kpkg fallback
+            // (DesktopManager.installDependencies, which looks for it) runs and completes the installation
+            android.util.Log.w("DesktopAssets", "deps pack failed: $t")
+            FsUtil.deleteTree(File(root, "usr/bin/openbox"))
+            return false
+        }
+        val manual = File(root, "var/lib/kpkg/manual")
+        if (manual.isFile) {
+            try {
+                val have = manual.readLines().map { it.trim() }.toSet()
+                val add = DEPS_MANUAL.filter { it !in have && File(root, "var/lib/kpkg/pkgs/$it/info").isFile }
+                if (add.isNotEmpty()) {
+                    val text = manual.readText()
+                    manual.appendText((if (text.isEmpty() || text.endsWith("\n")) "" else "\n") + add.joinToString("\n", postfix = "\n"))
+                }
+            } catch (t: Throwable) {
+                android.util.Log.w("DesktopAssets", "could not update the kpkg manual list: $t")
+            }
+        }
+        return hasOpenbox(root)
     }
 }

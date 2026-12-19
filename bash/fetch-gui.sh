@@ -7,6 +7,9 @@
 #                                         bin/kyanite-desktop   rootfs (musl) build: launch agent + command line
 #                                         wallpapers/           the Kyanite wallpapers
 #                                         xkb/                  X keyboard data
+#   assets/gui/deps.tar.xz              Openbox + curl + xterm and their Debian dependencies for this arch (kpkg output,
+#                                         built by KyaniteDesktop's gui-deps workflow). Optional: releases without it
+#                                         still work, the app then installs them with kpkg on the first run.
 #
 #   bash/fetch-gui.sh aarch64|armv7 [desktop-release-tag|latest]
 set -euo pipefail
@@ -41,6 +44,7 @@ fi
 echo "KyaniteDesktop release: $RESOLVED"
 curl -fL --retry 3 "$BASE/SHA256SUMS" -o /tmp/kd/SHA256SUMS
 want="libkyanite-desktop-android-$ARCH.so kyanite-desktop-linux-musl-$ARCH kyanite-desktop-wallpapers.tar.gz"
+DEPS="kyanite-gui-deps-$ARCH.tar.xz"
 for f in $want; do curl -fL --retry 3 "$BASE/$f" -o "/tmp/kd/$f"; done
 ( cd /tmp/kd && for f in $want; do grep " $f\$" SHA256SUMS; done | sha256sum -c - )
 install -m755 "/tmp/kd/libkyanite-desktop-android-$ARCH.so" "$LIBS/libkyanite-desktop.so"
@@ -49,12 +53,26 @@ mkdir -p /tmp/kd/art && tar -xzf /tmp/kd/kyanite-desktop-wallpapers.tar.gz -C /t
 find /tmp/kd/art \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -exec cp {} "$WORK/wallpapers/" \;
 test -n "$(ls "$WORK/wallpapers")" || { echo "no wallpapers in the release" >&2; exit 1; }
 
+# 2b) Openbox & co. (optional asset of the same release, sha256-checked like the rest)
+HAVE_DEPS=0
+if grep -q " $DEPS\$" /tmp/kd/SHA256SUMS; then
+  curl -fL --retry 3 "$BASE/$DEPS" -o "/tmp/kd/$DEPS"
+  ( cd /tmp/kd && grep " $DEPS\$" SHA256SUMS | sha256sum -c - )
+  install -m644 "/tmp/kd/$DEPS" "$ASSETS/deps.tar.xz"
+  want="$want $DEPS"
+  HAVE_DEPS=1
+else
+  echo "warning: release $RESOLVED has no $DEPS: the app will install Openbox with kpkg on first use" >&2
+fi
+
 # 3) keyboard data
 python3 bash/fetch_xkb.py "$WORK/xkb"
 
 # 4) pack (maximum compression; the app unpacks it only when the GUI is first switched on)
 tar -C "$WORK" -cf - bin wallpapers xkb | xz -9e -T0 > "$ASSETS/gui.tar.xz"
-sha256sum "$ASSETS/gui.tar.xz" | cut -d' ' -f1 > "$ASSETS/gui.id"
+# the id changes when either part changes (the app re-unpacks / re-installs on a new id)
+if [ "$HAVE_DEPS" = 1 ]; then cat "$ASSETS/gui.tar.xz" "$ASSETS/deps.tar.xz"; else cat "$ASSETS/gui.tar.xz"; fi \
+  | sha256sum | cut -d' ' -f1 > "$ASSETS/gui.id"
 {
   echo "# Kyanite Desktop: GPL-3.0 sources of Termux:X11 are in this repo (third_party/termux-x11); desktop release $RESOLVED"
   for f in $want; do grep " $f\$" /tmp/kd/SHA256SUMS | sed 's/^/sha256 /'; done

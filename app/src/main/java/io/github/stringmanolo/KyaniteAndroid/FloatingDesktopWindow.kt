@@ -3,7 +3,6 @@ package io.github.stringmanolo.KyaniteAndroid
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
@@ -19,12 +18,14 @@ import android.widget.TextView
 /**
  * Desktop mode "windowed": the desktop in its own floating window (an overlay, like the terminal's floating window),
  * so the terminal can be fullscreen or floating next to it. Drag it by the title bar, resize from the corner.
+ *
+ * Layout, top to bottom: title bar, the desktop, a footer strip with the resize grip. The grip lives in the footer
+ * (not on top of the desktop), so it never covers the panel's bottom-right corner (the last workspace button).
  */
 class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter {
     private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val dp = ctx.resources.displayMetrics.density
     private val prefs = ctx.getSharedPreferences("float_gui", Context.MODE_PRIVATE)
-
     private val content = FrameLayout(ctx)
     private val root: LinearLayout
     private val lp: WindowManager.LayoutParams
@@ -68,7 +69,9 @@ class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter
         button("⌨") { toggleKeyboard() }
         button("⛶") { switchTo(DesktopManager.Show.FULLSCREEN) }
         button("▣") { switchTo(DesktopManager.Show.NORMAL) }
-        button("✕") { Cfg.guiEnabled = false; DesktopManager.apply(ctx, false) }
+        // Closing the desktop must also close this window when the session is already gone (the terminal was closed
+        // first): then there is no desktop left for the manager to hide, so the window is removed here directly.
+        button("✕") { Cfg.guiEnabled = false; DesktopManager.apply(ctx, false); close() }
 
         // drag by the title bar
         var sx = 0f; var sy = 0f; var ox = 0; var oy = 0
@@ -81,9 +84,10 @@ class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter
             true
         }
 
-        // resize from the bottom-right corner
-        val grip = View(ctx).apply {
-            background = GradientDrawable().apply { setColor(Color.parseColor("#8855D6E8")); cornerRadius = dp(4).toFloat() }
+        // resize from the bottom-right corner: the grip sits in a footer strip below the desktop
+        val grip = TextView(ctx).apply {
+            text = "◢"; textSize = 14f; gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#8855D6E8"))
         }
         var rw = 0; var rh = 0
         grip.setOnTouchListener { _, e ->
@@ -99,15 +103,15 @@ class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter
             }
             true
         }
-        val body = FrameLayout(ctx)
-        body.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        body.addView(grip, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM or Gravity.END))
+        val footer = FrameLayout(ctx).apply { setBackgroundColor(Color.parseColor("#263746")) }
+        footer.addView(grip, FrameLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END))
 
         root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
             addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
-            addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
         }
         // touching the desktop gives the window the keyboard focus; touching outside gives it back
         content.setOnTouchListener { _, e ->
@@ -218,8 +222,11 @@ class FloatingDesktopWindow(private val ctx: Context) : DesktopManager.Presenter
             DesktopManager.releaseHost(it)
         }
         host = null
-        // when the mode is no longer "windowed" the window itself goes away
-        if (shown && !(Cfg.guiEnabled && DesktopManager.show() == DesktopManager.Show.WINDOWED)) {
+        // The window itself goes away when the mode is no longer "windowed" or when the desktop is not running any
+        // more (an empty black window would be left behind, e.g. after the terminal session was closed first).
+        val stay = Cfg.guiEnabled && DesktopManager.show() == DesktopManager.Show.WINDOWED &&
+            DesktopManager.state == DesktopManager.State.RUNNING
+        if (shown && !stay) {
             try { wm.removeView(root) } catch (_: Exception) {}
             shown = false
             DesktopManager.unregister("overlay", this)

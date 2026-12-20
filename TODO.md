@@ -23,6 +23,7 @@
 - Fix the transparency, rotate, etc on the GUI normal mode.
 - Add minimize to GUI window
 - Integrate server security stuff (ship modded cloudflared and stuff like that)
+- Allow native performance for some tasks like llama.cpp, stable diffusion, etc. (make highly optimiced bins running outside of proot?)
 
 ### Distribution
 - Add fastlanes

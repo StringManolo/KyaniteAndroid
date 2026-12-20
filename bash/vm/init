@@ -68,7 +68,9 @@ if ip link show eth0 >/dev/null 2>&1; then
   ip link set eth0 up
   ip addr add 10.0.2.15/24 dev eth0
   ip route add default via 10.0.2.2
-  echo "nameserver 10.0.2.3" > /newroot/etc/resolv.conf
+  # The slirp DNS proxy (10.0.2.3) does not answer with the Termux QEMU build on Android (libslirp looks for
+  # resolv.conf in the Termux prefix). Public resolvers work: slirp NATs plain UDP to them.
+  printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > /newroot/etc/resolv.conf
 fi
 
 mkdir -p /newroot/proc /newroot/sys /newroot/dev

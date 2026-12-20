@@ -22,6 +22,7 @@
 - Add docu for all the firewall tab
 - Fix the transparency, rotate, etc on the GUI normal mode.
 - Add minimize to GUI window
+- Integrate server security stuff (ship modded cloudflared and stuff like that)
 
 ### Distribution
 - Add fastlanes

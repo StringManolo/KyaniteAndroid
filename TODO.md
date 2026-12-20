@@ -24,6 +24,7 @@
 - Add minimize to GUI window
 - Integrate server security stuff (ship modded cloudflared and stuff like that)
 - Allow native performance for some tasks like llama.cpp, stable diffusion, etc. (make highly optimiced bins running outside of proot?)
+- Add a pesistence mode for QEMU RAM images. 
 
 ### Distribution
 - Add fastlanes

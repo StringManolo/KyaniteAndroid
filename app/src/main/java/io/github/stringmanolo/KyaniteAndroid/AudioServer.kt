@@ -48,13 +48,13 @@ object AudioServer {
 
     /**
      * Starts the server if it is not running. Never throws: without sound the desktop still works.
-     * AAudio exists from Android 8; if it cannot be loaded (or on Android 7) OpenSL ES is used.
+     * OpenSL ES first (what Termux enables by default); AAudio (Android 8+) only if it cannot be loaded.
      */
     @Synchronized fun start(ctx: Context, progress: Progress, log: (String) -> Unit) {
         if (!Cfg.guiAudio || !available(ctx) || proc?.isAlive == true) return
         try {
             val dir = unpack(ctx, progress)
-            val sinks = if (Build.VERSION.SDK_INT >= 26) listOf("module-aaudio-sink", "module-sles-sink")
+            val sinks = if (Build.VERSION.SDK_INT >= 26) listOf("module-sles-sink", "module-aaudio-sink")
                         else listOf("module-sles-sink")
             for (sink in sinks) {
                 val p = launch(ctx, dir, sink, log)
@@ -86,7 +86,7 @@ object AudioServer {
         val pb = ProcessBuilder(
             File(dir, BIN).absolutePath, "-n", "-F", script.absolutePath, "-p", dir.absolutePath,
             "--daemonize=no", "--use-pid-file=no", "--exit-idle-time=-1", "--disable-shm=true",
-            "--log-target=stderr"
+            "--log-target=stderr", "--log-level=info"
         ).redirectErrorStream(true)
         pb.directory(dir)
         val env = pb.environment()

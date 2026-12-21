@@ -28,6 +28,8 @@
 - Add audio support
 - Add GPU drivers support
 - Fix Firefox-ESR in GUI
+- Add audio feedback on clicks, etc.
+- Add zoom in settings by special motion
 
 ### GPU Drivers (investigate)
 - Investigate optional GPU acceleration in proot without root (not a priority)

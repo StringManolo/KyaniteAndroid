@@ -8,9 +8,19 @@ KyaniteAndroid (one app; the terminal session's foreground service keeps everyth
 │                    socket  files/run/x/.X11-unix/X1   (private to the app: no TCP, no exposed "-ac")
 ├─ native shell      libkyanite-desktop.so   panel, menus, wallpapers   (outside proot: full speed)
 │                    HOME = <rootfs>/root  ->  ~/.config/kyanite/desktop.conf is the same file Kyanite sees
+├─ sound             pulseaudio (Termux's build, AudioServer.kt)   outside proot: only an Android process can open OpenSL ES / AAudio
+│                    socket  files/run/pulse.sock   (programs inside see it as /run/kyanite/pulse.sock, PULSE_SERVER)
 └─ inside proot      /usr/local/bin/kyanite-desktop agent   starts Openbox and the programs launched from the panel
-                     /tmp/.X11-unix = the X socket (DISPLAY=:1),  /run/kyanite = files/run (control + agent sockets)
+                     /tmp/.X11-unix = the X socket (DISPLAY=:1),  /run/kyanite = files/run (control, agent and pulse sockets)
 ```
+
+## What the desktop includes
+
+Panels (menus, clock, taskbar, virtual desktops), wallpapers, desktop icons, "Add to desktop", launchers pinned to the top panel, a built-in file manager (with trash), and the **Kyanite Store** (one-click installs without a visible terminal: SciTE, Visual Studio Code, Firefox ESR, Chromium, Google Chrome, Thunderbird, Geany, LibreOffice, GIMP, Burp Suite Community, Spotify and GitKraken; `kyanite-desktop store` opens it). They are all part of [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop); this page covers how the app hosts it.
+
+Right click on the touchscreen is a tap with two fingers at the same time on the element.
+
+In **Fullscreen** mode, press Back to open the on-screen keyboard. To leave fullscreen or change the mode, use the app's notification to open Settings and pick another option in Settings > Desktop > How it opens.
 
 ## The three ways to show it (Settings > Desktop > How it opens)
 
@@ -33,7 +43,8 @@ A floating window needs "Display over other apps". The floating desktop window's
    that exists: no network, seconds instead of minutes. Releases without that file fall back to
    `kyanite-desktop deps`, which runs **inside** the system and installs `curl openbox xterm` with kpkg (network
    needed; the firewall applies as for the terminal).
-4. X server, agent and native shell start; the chosen window shows the desktop.
+4. Unless sound is switched off, the audio engine (`assets/audio/engine.tar.xz`: PulseAudio and its modules, packed in CI by `bash/pack_audio_engine.sh`) is unpacked to `files/audio` and `pulseaudio` starts, first with OpenSL ES and, if that cannot be loaded, with AAudio (Android 8+). Without sound the desktop still works. The switch in **Settings > Desktop > Sound** applies at once, without restarting the desktop.
+5. X server, agent and native shell start; the chosen window shows the desktop.
 
 Restart the terminal session once after switching the GUI on, to get `DISPLAY=:1` and the sockets in the terminal
 itself (so `kyanite-desktop next` etc. work there).
@@ -42,10 +53,12 @@ itself (so `kyanite-desktop next` etc. work there).
 
 | File | Role |
 |------|------|
-| `DesktopManager.kt` | lifecycle of the three processes, presenters, configuration block |
+| `DesktopManager.kt` | lifecycle of the processes (X server, native shell, agent, sound), presenters, configuration block |
 | `DesktopAssets.kt` | the GUI pack (unpack once, install into the rootfs) |
+| `AudioServer.kt` | PulseAudio outside proot (unpack once, start / stop, `PULSE_SERVER` for the programs in the rootfs) |
 | `X11Host.kt`, `com/termux/x11/MainActivity.java` | one X screen outside of an Activity |
 | `DesktopActivity.kt`, `FloatingDesktopWindow.kt`, `MainActivity.kt`, `FloatingWindow.kt` | the presenters |
 | `ProotLauncher.startProcess` | background program in the rootfs (joins the session's firewall) |
 | `bash/fetch-gui.sh`, `bash/fetch_xkb.py` | CI: native libraries + GUI pack |
+| `bash/pack_audio_engine.sh`, `bash/termux_fetch.py` | CI: Termux's PulseAudio packed as `assets/audio/engine.tar.xz` |
 | `third_party/termux-x11/` | the prebuilt X server (GPL-3.0) |

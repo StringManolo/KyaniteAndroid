@@ -18,6 +18,14 @@ Kyanite 在你的手机上运行一个小巧的私密 Linux 系统，无需 root
 
 可以保留多个系统：导入或下载 Kyanite、Alpine Linux、Ubuntu Base 或 Arch Linux ARM，复制、导出、创建快照，并随时回滚。
 
+桌面（实验性）
+
+内置桌面，包含 Openbox、面板、文件管理器、声音和应用商店：一键安装 Firefox、Chromium、Visual Studio Code、LibreOffice、GIMP 等应用。它在应用内运行，无需额外安装任何东西。
+
+防火墙
+
+每次网络连接前询问，可按程序、域名和端口设置规则，可选 HTTP 和 HTTPS 检查，并可为你自己的服务器开放端口。
+
 提供英语、西班牙语、俄语和简体中文界面。有适用于 64 位和 32 位 ARM 手机的版本。
 
 源代码和文档：https://github.com/StringManolo/KyaniteAndroid

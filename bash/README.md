@@ -9,12 +9,25 @@ Push the repo to github to trigger the Github Actions workflow to compile the ap
 Generate the keys and files needed for github secrets.
 
 ### termux_fetch.py (CI)
-Downloads binaries from the Termux apt repo and repackages them. It is used for QEMU, with `--out DIR`
-(see `pack_vm_engine.sh`). proot comes from the proot-firewall releases instead.
+Downloads binaries from the Termux apt repo and repackages them. It is used for QEMU (see `pack_vm_engine.sh`) and for
+PulseAudio (see `pack_audio_engine.sh`), with `--out DIR` and `--skip PACKAGE` to leave out dependencies that Android
+provides. proot comes from the proot-firewall releases instead.
+
+### fetch-gui.sh + fetch_xkb.py (CI)
+Prepare the desktop for one architecture (`aarch64` or `armv7`): the X server (`third_party/termux-x11`, checked against
+its `SHA256SUMS`), the native `libkyanite-desktop.so` and the GUI pack (`assets/gui/gui.tar.xz`) from a
+[KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) release (`DESKTOP_TAG`, default `latest`), and the
+keyboard data. See [docs/DESKTOP.md](../docs/DESKTOP.md).
+
+### pack_audio_engine.sh (CI)
+Fetches Termux's PulseAudio (with the OpenSL ES, AAudio and native-protocol modules) and packs it into
+`assets/audio/engine.tar.xz` (+ `engine.id`). The app unpacks it the first time the desktop starts with sound enabled.
 
 ### build_vm_assets.py + vm/init (CI)
 Builds the VM kernel (`assets/vm/Image`, from Alpine's `linux-virt`; `VM_KERNEL=debian` for Debian's) and the tiny
-initramfs (`assets/vm/initramfs.bin`: busybox, the virtio modules in dependency order, `vm/init`).
+initramfs (`assets/vm/initramfs.bin`: busybox, the virtio modules in dependency order, `vm/init`). `vm/init` writes the
+public resolvers `1.1.1.1` and `9.9.9.9` to the guest's `resolv.conf`, because QEMU's own DNS proxy (`10.0.2.3`) does not
+answer with the Termux build of QEMU on Android.
 
 ### pack_vm_engine.sh (CI)
 Packs QEMU + its libraries + the kernel + the initramfs into one solid xz (`assets/vm/engine.tar.xz` + `engine.id`).

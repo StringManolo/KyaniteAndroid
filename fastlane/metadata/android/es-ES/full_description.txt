@@ -18,6 +18,14 @@ Ejecuta un sistema en modo normal (persistente), en modo efímero (una copia tem
 
 Ten varios sistemas: importa o descarga Kyanite, Alpine Linux, Ubuntu Base o Arch Linux ARM, duplícalos, expórtalos, haz instantáneas y vuelve atrás cuando quieras.
 
+ESCRITORIO (EXPERIMENTAL)
+
+Un escritorio integrado con Openbox, paneles, gestor de archivos, sonido y una tienda de aplicaciones: instala Firefox, Chromium, Visual Studio Code, LibreOffice, GIMP y más con un clic. Funciona dentro de la app, sin instalar nada más.
+
+FIREWALL
+
+Pregunta antes de cada conexión de red, con reglas por programa, dominio y puerto, inspección opcional de HTTP y HTTPS, y puertos para tus propios servidores.
+
 Disponible en inglés, español, ruso y chino simplificado. Versiones para móviles ARM de 64 y de 32 bits.
 
 Código fuente y documentación: https://github.com/StringManolo/KyaniteAndroid

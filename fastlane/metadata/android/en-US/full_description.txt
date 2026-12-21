@@ -18,6 +18,14 @@ Use it fullscreen or in a floating window you can drag, resize, rotate, pin, mak
 
 Keep several systems: import or download Kyanite, Alpine Linux, Ubuntu Base or Arch Linux ARM, duplicate, export, take snapshots and roll back whenever you want.
 
+DESKTOP (EXPERIMENTAL)
+
+An integrated desktop with Openbox, panels, a file manager and sound, and an app store: install Firefox, Chromium, Visual Studio Code, LibreOffice, GIMP and more with one click. It runs inside the app, with no extra apps to install.
+
+FIREWALL
+
+Ask before every network connection, with rules per program, domain and port, optional HTTP and HTTPS inspection, and ports for your own servers.
+
 Available in English, Spanish, Russian and Simplified Chinese. Builds for 64-bit and 32-bit ARM phones.
 
 Source code and documentation: https://github.com/StringManolo/KyaniteAndroid

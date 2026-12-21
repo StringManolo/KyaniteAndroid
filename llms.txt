@@ -17,9 +17,11 @@ KyaniteAndroid is an Android application that allows users to run a Linux enviro
 ## Features
 
 - Linux terminal on Android.
-- Kyanite Linux root filesystem.
+- Kyanite Linux root filesystem, with Linux users, groups and sudo.
 - Proot execution.
 - QEMU ARM64 virtualization.
+- Integrated desktop (experimental): Openbox, panels, wallpapers, desktop icons, file manager, sound and the Kyanite Store (one-click app installs: Firefox, Chromium, Visual Studio Code, LibreOffice, GIMP, Spotify and more). No Termux:X11 needed.
+- Built-in firewall: ask before each connection, rules per program, domain and port, HTTP/HTTPS inspection and ports for your own servers.
 - Encrypted system storage using AES-256-GCM.
 - PIN protection and duress PIN.
 - Ephemeral sessions.
@@ -27,6 +29,7 @@ KyaniteAndroid is an Android application that allows users to run a Linux enviro
 - Network isolation using a local VPN.
 - Floating terminal window.
 - Support for importing and downloading Linux distributions.
+- Available in English, Spanish, Russian and Simplified Chinese; builds for 64-bit and 32-bit ARM phones.
 
 ## Supported environments
 
@@ -42,4 +45,5 @@ KyaniteAndroid is an Android application that allows users to run a Linux enviro
 - Download: https://github.com/StringManolo/KyaniteAndroid/releases
 - Source code: https://github.com/StringManolo/KyaniteAndroid
 - Documentation: https://github.com/stringmanolo/kyanite#on-android-easiest
+- Desktop: https://github.com/StringManolo/KyaniteDesktop
 - Linux distribution: https://github.com/StringManolo/Kyanite

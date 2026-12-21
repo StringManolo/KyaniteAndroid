@@ -93,6 +93,8 @@ object ProotLauncher {
 
         val hasBash = FsUtil.exists(File(root, "usr/bin/bash")) || FsUtil.exists(File(root, "bin/bash"))
         val display = if (DesktopManager.binds(ctx).isNotEmpty()) arrayOf("DISPLAY=:1") else emptyArray()
+        val audio = if (display.isNotEmpty() && AudioServer.available(ctx))
+            arrayOf("PULSE_SERVER=${AudioServer.CLIENT_SERVER}") else emptyArray()
         args += listOf(
             "-w", "/root",
             "/usr/bin/env", "-i",
@@ -100,6 +102,7 @@ object ProotLauncher {
             "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=C.UTF-8",
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             *display,
+            *audio,
             *b.mitmEnv.toTypedArray(),
             if (hasBash) "/bin/bash" else "/bin/sh", if (hasBash) "--login" else "-l"
         )
@@ -134,6 +137,7 @@ object ProotLauncher {
             "TERM=xterm-256color", "LANG=C.UTF-8", "DISPLAY=:1",
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             *b.mitmEnv.toTypedArray(),
+            "PULSE_SERVER=${AudioServer.CLIENT_SERVER}",
             *env.toTypedArray()
         )
         argv.addAll(command)

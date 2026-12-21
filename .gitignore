@@ -214,3 +214,5 @@ app/src/main/assets/gui/
 build-gui/
 build-info/
 build-vm/
+app/src/main/assets/audio/
+build-audio/

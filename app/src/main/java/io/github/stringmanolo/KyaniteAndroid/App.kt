@@ -90,6 +90,7 @@ object Cfg {
     var guiWallMinutes by IntP("gui_wall_minutes", 5)
     var guiWallMode by StrP("gui_wall_mode", "blur")       // blur | fill | fit
     var guiInput by StrP("gui_input", "2")                 // 1 touchpad | 2 touchscreen (tap = click) | 3 raw touch
+    var guiAudio by BoolP("gui_audio", true)                // PulseAudio next to the desktop (see AudioServer)
 
     // ---- first run
     /** true once the first-run setup has been decided (done or skipped). Never reset: deleting Kyanite later must not bring it back. */

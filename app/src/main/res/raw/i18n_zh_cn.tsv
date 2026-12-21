@@ -685,6 +685,8 @@ Wallpaper mode	壁纸模式
 Blurred background (whole picture)	模糊背景（完整图片）
 Fill the screen	填满屏幕
 Fit inside	适应屏幕
+Sound	声音
+Play sound from programs in the desktop (PulseAudio)	播放桌面中程序的声音（PulseAudio）
 Touch input	触控输入
 Touchpad (drag moves the pointer)	触控板（拖动移动指针）
 Touchscreen (tap clicks where you tap)	触摸屏（点击所触位置）

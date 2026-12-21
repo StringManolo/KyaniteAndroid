@@ -59,11 +59,11 @@ def parse(index):
     return pk
 
 
-def closure(pk, roots):
+def closure(pk, roots, skip=()):
     seen, todo = [], list(roots)
     while todo:
         n = todo.pop()
-        if n in seen or n not in pk:
+        if n in seen or n not in pk or n in skip:
             continue
         seen.append(n)
         for dep in pk[n].get("Depends", "").split(","):
@@ -101,6 +101,7 @@ def main():
     ap.add_argument("--out", help="output directory relative to the repo root (default: app/src/main/jniLibs/<abi>)")
     ap.add_argument("--pkg", action="append", required=True)
     ap.add_argument("--bin", action="append", required=True, help="path-in-prefix=destname[?]")
+    ap.add_argument("--skip", action="append", default=[], help="dependency to leave out (provided by Android)")
     a = ap.parse_args()
     global OUT
     if a.out:
@@ -109,7 +110,7 @@ def main():
             sys.exit("--out must stay inside the repository")
 
     pk = parse(load_index())
-    names = closure(pk, a.pkg)
+    names = closure(pk, a.pkg, a.skip)
     print("packages:", names)
     work = Path(tempfile.mkdtemp())
     x = work / "x"

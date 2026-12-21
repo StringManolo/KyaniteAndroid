@@ -112,6 +112,9 @@ object DesktopManager {
             !want && state != State.OFF -> stop()
             want && state == State.RUNNING -> {
                 if (restartShell) restartShell(p!!)
+                // the sound switch applies at once, without restarting the desktop
+                val c = ctx.applicationContext
+                Thread { if (Cfg.guiAudio) AudioServer.start(c, { _, _ -> }, ::log) else AudioServer.stop(c) }.start()
                 main.post { refresh() }
             }
             else -> main.post { refresh() }
@@ -234,6 +237,8 @@ object DesktopManager {
                 if (gen != generation) return@Thread
 
                 installDependencies(ctx, p, gen)
+                AudioServer.start(ctx, progress, ::log)
+                if (gen != generation) { AudioServer.stop(ctx); return@Thread }
                 startAgent(ctx, p, gen)
                 startShell(ctx, root, gen)
                 if (gen != generation) return@Thread
@@ -279,6 +284,7 @@ object DesktopManager {
         kill(shellProc); shellProc = null
         kill(agentProc); agentProc = null
         kill(xProc); xProc = null
+        app?.let { AudioServer.stop(it) }
         for (n in listOf("ctl.sock", "agent.sock")) File(Paths.runDir(app ?: return), n).delete()
     }
 

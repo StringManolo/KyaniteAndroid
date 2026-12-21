@@ -115,3 +115,8 @@ runs:
       run: |
         set -e
         bash bash/fetch-gui.sh "$KYANITE_ARCH" "$DESKTOP_TAG"
+
+    - name: Sound (PulseAudio from Termux, runs outside proot)
+      if: inputs.with-gui == 'true'
+      shell: bash
+      run: bash bash/pack_audio_engine.sh

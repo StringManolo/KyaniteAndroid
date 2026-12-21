@@ -25,6 +25,22 @@
 - Integrate server security stuff (ship modded cloudflared and stuff like that)
 - Allow native performance for some tasks like llama.cpp, stable diffusion, etc. (make highly optimiced bins running outside of proot?)
 - Add a pesistence mode for QEMU RAM images. 
+- Add audio support
+- Add GPU drivers support
+- Fix Firefox-ESR in GUI
+
+### GPU Drivers (investigate)
+- Investigate optional GPU acceleration in proot without root (not a priority)
+  - Test VirGL on real devices: Huawei P40 lite E (Mali-G51), Redmi Note 14, cheap Redmi (check exact models and GPUs)
+  - Termux: `pkg install x11-repo virglrenderer-android`, then `virgl_test_server_android &`
+  - In proot (shared /tmp, Termux:X11): `GALLIUM_DRIVER=virpipe glxinfo -B` (mesa-utils); renderer must say virgl, not llvmpipe
+  - Compare performance with and without it (glxgears, WebGL in Chromium)
+  - Turnip + Zink only for Adreno devices
+  - Find where to run the VirGL server when not using Termux (KyaniteAndroid)
+  - If worth it: add an opt-in setting, keep the current defaults when off
+    - do not set GDK_GL=disable (apps.rs, also used by session.rs)
+    - remove --disable-gpu from the Chromium/Chrome launchers (store/catalog.rs) and rewrite existing ones
+    - set GALLIUM_DRIVER=virpipe for GL apps only; keep panel and window manager on software rendering
 
 ### Distribution
 - Add fastlanes

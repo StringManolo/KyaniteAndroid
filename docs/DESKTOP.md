@@ -16,7 +16,7 @@ KyaniteAndroid (one app; the terminal session's foreground service keeps everyth
 
 ## What the desktop includes
 
-Panels (menus, clock, taskbar, virtual desktops), wallpapers, desktop icons, "Add to desktop", launchers pinned to the top panel, a built-in file manager (with trash), and the **Kyanite Store** (one-click installs without a visible terminal: SciTE, Visual Studio Code, Firefox ESR, Chromium, Google Chrome, Thunderbird, Geany, LibreOffice, GIMP, Burp Suite Community, Spotify and GitKraken; `kyanite-desktop store` opens it). They are all part of [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop); this page covers how the app hosts it.
+Panels (menus, clock, taskbar, virtual desktops), wallpapers, desktop icons, "Add to desktop", launchers pinned to the top panel, a built-in file manager (with trash), and the **Kyanite Store** (one-click installs without a visible terminal: SciTE, Visual Studio Code, Firefox ESR, Chromium, Google Chrome, Thunderbird, Geany, LibreOffice, GIMP, Burp Suite Community, Spotify, GitKraken, Evince, Xarchiver, Ristretto, MPV, SQLiteBrowser, FileZilla, Wireshark and OWASP ZAP; `kyanite-desktop store` opens it). They are all part of [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop); this page covers how the app hosts it.
 
 Right click on the touchscreen is a tap with two fingers at the same time on the element.
 

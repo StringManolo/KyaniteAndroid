@@ -5,7 +5,6 @@
 A Termux alternative for advanced users: [**Kyanite**](https://github.com/StringManolo/Kyanite) (a small, memory-safe
 Rust rootfs with `kpkg` and Brush) on Android, built from the
 [KotlinApkTemplate](https://github.com/StringManolo/KotlinApkTemplate) and compiled entirely by GitHub Actions.
-Fork of [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android).
 
 ![Demo](KyaniteDemoGIF.gif)
 
@@ -19,8 +18,8 @@ Fork of [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Andr
 - Software installed afterwards comes from `kpkg` / `apt` inside Kyanite; the app itself does not care what is in the rootfs.
 - Terminal emulation reuses Termux's `terminal-emulator` / `terminal-view`, built from [our fork](https://github.com/StringManolo/termux-app) (which fixes freezes when pasting large texts), with an extra-keys bar (ESC, TAB, CTRL, ALT, HOME, END, PGUP, PGDN, arrows; tap a modifier = one-shot, long-press = lock).
 - `targetSdk 28` on purpose: newer targets cannot exec binaries from the app's data directory (W^X).
-- A built-in **firewall** (2.0, in preview): per-connection questions, DNS names, HTTP/HTTPS inspection and ports for your servers. See [Firewall](#firewall-20-preview).
-- An integrated **desktop** (GUI, experimental): Openbox, panels, an app store, a file manager and sound, with no Termux:X11 needed. See [Desktop](#desktop-gui-experimental).
+- A built-in **firewall** (2.0): per-connection questions, DNS names, HTTP/HTTPS inspection and ports for your servers. See [Firewall](#firewall-20).
+- An integrated **desktop** (GUI): Openbox, panels, an app store, a file manager and sound, with no Termux:X11 needed. See [Desktop](#desktop-gui).
 - Multi-user Kyanite: Linux users and groups, `sudo` and a first-run assistant that creates the initial user (see [First run](#first-run-environments-and-modes--button-always-available)).
 - Builds for 64-bit (`Kyanite.apk`) and 32-bit ARM phones (`kyanite_v7.apk`). Available in English, Spanish, Russian and Simplified Chinese.
 
@@ -53,7 +52,7 @@ rootfs over a virtio-console port into a tmpfs. Much slower than proot; pick RAM
 VM mode is optional at build time (`with-vm` in the workflow); the settings screen says what is missing if it is
 unavailable and shows a diagnostics block.
 
-## Firewall (2.0 preview)
+## Firewall (2.0)
 
 The firewall works in **System** and **LiveCD** sessions under proot, not in VM mode. It is off by default. Settings are in Settings > Firewall, and most apply from the next session start.
 
@@ -83,14 +82,14 @@ Kyanite can listen on a public port and forward to a server running inside an en
 
 When enabled, the command is available inside the environment to read the log and manage rules from scripts. It is read-only unless you allow changes, and each change asks for confirmation by default. **Any program in the environment can use it**, so keep confirmation on. Run `kyanite-firewall help`.
 
-## Desktop (GUI, experimental)
+## Desktop (GUI)
 
 A graphical desktop integrated in the app: **no Termux and no separate Termux:X11**. Switch it on in **Settings > Desktop**. It runs next to your terminal session (System or LiveCD under proot, not VM mode). The first time the GUI is switched on, its files are unpacked and Openbox, curl and xterm are installed in the system (this can take a few minutes). How it works and the code map: [Kyanite Desktop in the app](docs/DESKTOP.md). The desktop itself is the [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) project.
 
 - **Three ways to show it:** *Normal* (uses Kyanite's current window until the GUI is switched off), *Windowed* (its own floating window) or *Fullscreen* (its own full-screen window).
 - **Panels:** a top panel (Applications, Places and System menus, clock) and a bottom panel (taskbar and virtual desktops), with two themes (Web Security Dojo and Kyanite), scaling from 100 % to 250 %, optional panels and an optional terminal at startup.
 - **Wallpapers:** automatic rotation (every 1 to 60 minutes) in blurred, fill or fit mode.
-- **Kyanite Store:** install apps with one click, without a visible terminal. It has search, an uninstall button and an install queue (one package operation at a time). Apps: SciTE, Visual Studio Code, Firefox ESR, Chromium, Google Chrome, Thunderbird, Geany, LibreOffice, GIMP, Burp Suite Community, Spotify and GitKraken.
+- **Kyanite Store:** install apps with one click, without a visible terminal. It has search, an uninstall button and an install queue (one package operation at a time). Apps: SciTE, Visual Studio Code, Firefox ESR, Chromium, Google Chrome, Thunderbird, Geany, LibreOffice, GIMP, Burp Suite Community, Spotify, GitKraken, Evince, Xarchiver, Ristretto, MPV, SQLiteBrowser, FileZilla, Wireshark and OWASP ZAP.
 - **Icons and launchers:** icons for the launchers, folders and files of your desktop folder, "Add to desktop" for any application, and launchers pinned to the top panel.
 - **File manager:** built in, with cut, copy, paste, rename, new folder and file, trash with restore, hidden files and keyboard shortcuts.
 - **Right click on the touchscreen:** tap with two fingers at the same time on the element.
@@ -100,7 +99,7 @@ A graphical desktop integrated in the app: **no Termux and no separate Termux:X1
 - **Sound:** PulseAudio runs next to the desktop, so programs such as Chromium, Firefox and Spotify can play sound. It can be switched on or off in Settings > Desktop > Sound.
 - **Tools:** restart the desktop and show diagnostics. Edit `~/.config/kyanite/desktop.conf` inside Kyanite for more options.
 
-Limits: the desktop is experimental. There is no GPU acceleration (applications use software rendering, so heavy graphics and WebGL can be slow). The GUI option may become unchecked after completely closing and reopening the app; this is intentional for now, to keep the app reachable if the GUI crashes. Enable it again in Settings > Desktop.
+Limits: there is no GPU acceleration (applications use software rendering, so heavy graphics and WebGL can be slow). The GUI option may become unchecked after completely closing and reopening the app; this is intentional for now, to keep the app reachable if the GUI crashes. Enable it again in Settings > Desktop.
 
 ## Window and appearance
 
@@ -115,8 +114,8 @@ Limits: the desktop is experimental. There is no GPU acceleration (applications 
 
 ## Settings (tabs)
 
-- **Firewall**: see [Firewall](#firewall-20-preview).
-- **Desktop**: see [Desktop](#desktop-gui-experimental).
+- **Firewall**: see [Firewall](#firewall-20).
+- **Desktop**: see [Desktop](#desktop-gui).
 - **Environment**: system / LiveCD, mode VM RAM and cores, window mode, wake lock (off by default), opt-in access to
   shared storage (`/sdcard`, `~/storage/shared`; needs the Android permission, like `termux-setup-storage`, but on demand).
 - **Systems**: several systems at once; create from the shipped Kyanite, import (tar, tar.gz, tar.xz, `.kya`),

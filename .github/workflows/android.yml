@@ -85,6 +85,11 @@ jobs:
           arch: ${{ matrix.arch }}
           with-vm: ${{ matrix.with_vm }}
 
+      - name: 🧅 Build Tor
+        run: |
+          sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config
+          scripts/build-tor.sh ${{ matrix.abi }}
+
       - name: 🏗️ Build Debug APK
         run: gradle assembleDebug -PtargetAbi=${{ matrix.abi }} --stacktrace
 

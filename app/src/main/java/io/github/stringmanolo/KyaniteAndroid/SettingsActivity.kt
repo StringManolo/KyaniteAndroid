@@ -335,6 +335,9 @@ class SettingsActivity : Activity() {
             ui.check(p, "Play sound from programs in the desktop (PulseAudio)", Cfg.guiAudio) { Cfg.guiAudio = it; sendGui(false) }
         }
 
+        ui.header(p, "Privacy")
+        ui.check(p, "Run Tor (SOCKS proxy on port 9050)", TorManager.enabled(this)) { TorManager.set(applicationContext, it) }
+
         ui.header(p, "Touch input")
         val inputs = listOf("1", "2", "3")
         ui.spinner(p, listOf("Touchpad (drag moves the pointer)", "Touchscreen (tap clicks where you tap)", "Raw touch for X programs"),

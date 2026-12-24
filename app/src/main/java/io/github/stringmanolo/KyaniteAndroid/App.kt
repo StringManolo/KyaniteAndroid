@@ -8,6 +8,7 @@ import kotlin.reflect.KProperty
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        TorManager.init(this)
         instance = this
         Cfg.sessionRunning = false  // a previous process may have died mid-session
         CrashLog.install(this)

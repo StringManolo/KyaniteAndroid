@@ -69,7 +69,7 @@ public class LorieView extends FrameLayout implements InputStub {
     }
 
     private ClipboardManager clipboard;
-    private long lastClipboardTimestamp = System.currentTimeMillis();
+    private long lastClipboardTimestamp = 0; // 0: also announce what was copied before the desktop opened
     private long mNativeContext;
     private boolean clipboardSyncEnabled = false;
     private boolean hardwareKbdScancodesWorkaround = false;
@@ -713,6 +713,12 @@ public class LorieView extends FrameLayout implements InputStub {
         hardwareKbdScancodesWorkaround = p.hardwareKbdScancodesWorkaround.get();
         clipboardSyncEnabled = p.clipboardEnable.get();
         setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
+        // the view usually gets the focus before the X server connects, so register here too
+        clipboard.removePrimaryClipChangedListener(clipboardListener);
+        if (clipboardSyncEnabled && hasWindowFocus()) {
+            clipboard.addPrimaryClipChangedListener(clipboardListener);
+            checkForClipboardChange();
+        }
         activity.mInputHandler.refreshInputDevices();
     }
 
@@ -750,7 +756,6 @@ public class LorieView extends FrameLayout implements InputStub {
         long timestamp = desc == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O ? lastClipboardTimestamp + 1 : desc.getTimestamp();
         if (clipboardSyncEnabled && desc != null &&
                 lastClipboardTimestamp < timestamp &&
-                desc.getMimeTypeCount() == 1 &&
                 (desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
                         desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML))) {
             lastClipboardTimestamp = timestamp;

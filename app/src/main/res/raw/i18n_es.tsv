@@ -708,3 +708,24 @@ The launch agent did not start: %s	El agente de arranque no se inició: %s
 The launch agent did not start in time	El agente de arranque no se inició a tiempo
 The desktop stopped (%s)	El escritorio se detuvo (%s)
 The app crashed while the desktop was on. The GUI was switched off; see Settings > Desktop > Show diagnostics.	La app se cerró por un error mientras el escritorio estaba activo. La GUI se desactivó; mira Ajustes > Escritorio > Mostrar diagnóstico.
+Open the menu	Abrir el menú
+Copy all (terminal)	Copiar todo (terminal)
+Select text (terminal)	Seleccionar texto (terminal)
+No gesture	Sin gesto
+Tap with 3 fingers	Toque con 3 dedos
+Tap with 4 fingers	Toque con 4 dedos
+Tap with 5 fingers	Toque con 5 dedos
+Hold 3 fingers	Mantener 3 dedos
+Hold 4 fingers	Mantener 4 dedos
+No shortcut	Sin atajo
+Clipboard	Portapapeles
+Keyboard	Teclado
+Only works in the terminal	Solo funciona en la terminal
+Screen	Pantalla
+Use the camera cutout area in full screen	Usar la zona de la cámara en pantalla completa
+Clipboard controls	Controles del portapapeles
+Notification with copy, paste and select (applies when the desktop opens)	Notificación para copiar, pegar y seleccionar (se aplica al abrir el escritorio)
+Gestures: how far apart in height the fingers may be	Gestos: separación máxima en altura entre los dedos
+Shortcuts need a hardware keyboard. A gesture or shortcut belongs to one action only.	Los atajos necesitan teclado físico. Cada gesto o atajo pertenece a una sola acción.
+Press Ctrl or Alt + a key	Pulsa Ctrl o Alt + una tecla
+Remove	Quitar

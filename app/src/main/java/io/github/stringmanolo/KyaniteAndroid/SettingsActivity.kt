@@ -343,6 +343,12 @@ class SettingsActivity : Activity() {
         ui.spinner(p, listOf("Touchpad (drag moves the pointer)", "Touchscreen (tap clicks where you tap)", "Raw touch for X programs"),
             inputs.indexOf(Cfg.guiInput).coerceAtLeast(0)) { Cfg.guiInput = inputs[it]; ui.toast("Applies the next time the desktop opens") }
 
+        ui.header(p, "Screen")
+        ui.check(p, "Use the camera cutout area in full screen", prefs.getBoolean("gui_cutout", true)) {
+            prefs.edit().putBoolean("gui_cutout", it).apply()
+        }
+        clipboardSettings(p)
+
         ui.header(p, "Tools")
         ui.button(p, "Restart the desktop", 4) {
             Cfg.guiEnabled = false; sendGui(false)
@@ -360,6 +366,35 @@ class SettingsActivity : Activity() {
         }
         ui.note(p, "To use the desktop from the terminal (DISPLAY=:1, the kyanite-desktop command) restart the terminal session after switching the GUI on. Edit ~/.config/kyanite/desktop.conf inside Kyanite for more options; lines below the block written by this screen win.", 10)
         return p
+    }
+
+    private fun clipboardSettings(p: android.widget.LinearLayout) {
+        ui.header(p, "Clipboard")
+        ui.check(p, "Clipboard controls", Clip.enabled) { Clip.enabled = it }
+        ui.check(p, "Notification with copy, paste and select (applies when the desktop opens)", Clip.notify) { Clip.notify = it }
+        Clip.ACTIONS.forEachIndexed { i, action ->
+            ui.label(p, Clip.NAMES[i])
+            ui.spinner(p, Clip.GESTURE_NAMES, Clip.GESTURES.indexOf(Clip.gesture(action))) {
+                Clip.setGesture(action, Clip.GESTURES[it]); show("gui")
+            }
+            ui.button(p, Clip.label(Clip.key(action)), 2) { captureShortcut(action) }
+        }
+        ui.label(p, "Gestures: how far apart in height the fingers may be")
+        val bands = listOf(20, 33, 50, 100)
+        ui.spinner(p, bands.map { "$it %" }, bands.indexOf(Clip.band)) { Clip.band = bands[it] }
+        ui.note(p, "Shortcuts need a hardware keyboard. A gesture or shortcut belongs to one action only.")
+    }
+
+    private fun captureShortcut(action: String) {
+        android.app.AlertDialog.Builder(this).setTitle(L.t("Press Ctrl or Alt + a key"))
+            .setNegativeButton(L.t("Cancel"), null)
+            .setNeutralButton(L.t("Remove")) { _, _ -> Clip.setKey(action, ""); show("gui") }
+            .setOnKeyListener { d, code, e ->
+                if (e.action == android.view.KeyEvent.ACTION_DOWN && !android.view.KeyEvent.isModifierKey(code) &&
+                    (e.isCtrlPressed || e.isAltPressed)) {
+                    Clip.setKey(action, Clip.combo(e)); d.dismiss(); show("gui"); true
+                } else false
+            }.show()
     }
 
     // ---- Systems

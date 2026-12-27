@@ -144,8 +144,11 @@ object DesktopManager {
     fun createHost(base: Context, onExit: () -> Unit): X11Host {
         val h = X11Host(base, onExit)
         host = h
+        Clip.showNotification(base.applicationContext)
         return h
     }
+
+    fun currentHost() = host
 
     /** Call after the host's view is on screen: starts looking for the X server (and connects if we already know it). */
     fun attached(h: X11Host) {
@@ -154,7 +157,7 @@ object DesktopManager {
     }
 
     fun releaseHost(h: X11Host) {
-        if (host === h) host = null
+        if (host === h) { host = null; Clip.hideNotification(App.instance) }
         h.destroy()
     }
 
@@ -557,8 +560,11 @@ object DesktopManager {
             append("top = ").append(Cfg.guiTop).append('\n')
             append("bottom = ").append(Cfg.guiBottom).append('\n')
             append("start_terminal = ").append(Cfg.guiTerminal).append('\n')
-            append("terminal = xterm\n")
-            append("kpkg_packages = curl openbox xterm\n")
+            // urxvt (transparency) when installed, xterm otherwise
+            val urxvt = File(root, "usr/bin/urxvt").exists()
+            if (urxvt) File(root, "root/.urxvt/ext").apply { mkdirs() }.resolve("kyanite-clip").writeText(URXVT_CLIP)
+            append(if (urxvt) "terminal = urxvt\n" else "terminal = xterm\n")
+            append("kpkg_packages = curl openbox xterm rxvt-unicode\n")
             append("wallpaper_auto = ").append(Cfg.guiWallAuto).append('\n')
             append("wallpaper_interval = ").append(minutes).append("m\n")
             append("wallpaper_mode = ").append(Cfg.guiWallMode).append('\n')
@@ -575,6 +581,24 @@ object DesktopManager {
             (keep + listOf("auto=${Cfg.guiWallAuto}", "interval=${minutes * 60}s", "mode=${Cfg.guiWallMode}")).joinToString("\n") + "\n"
         )
     }
+
+    /** urxvt extension: a mouse selection goes to the clipboard; action "all" copies the whole history. ($ is written as §) */
+    private val URXVT_CLIP = """
+sub grab { my (§self, §t) = @_; §self->selection(§t, 1); §self->selection_grab(urxvt::CurrentTime, 1) }
+sub on_sel_grab { grab(§_[0], §_[0]->selection) }
+sub on_action {
+    my (§self, §action) = @_;
+    return unless §action eq "all";
+    my §text = "";
+    for my §r (§self->top_row .. §self->nrow - 1) {
+        my §line = §self->ROW_t(§r);
+        if (§self->ROW_is_longer(§r)) { §text .= §line } else { §line =~ s/\s+§//; §text .= "§line\n" }
+    }
+    §text =~ s/\s+§//;
+    grab(§self, §text);
+    1
+}
+""".replace('§', '$')
 
     private fun stripBlock(text: String): String {
         val a = text.indexOf(BEGIN)

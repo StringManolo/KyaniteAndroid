@@ -34,6 +34,14 @@
       </intent-filter>
     </activity>
 
+    <!-- clipboard menu of the desktop -->
+    <activity
+      android:name=".ClipActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
     <!-- Kyanite Desktop, mode "fullscreen": its own task, next to the terminal's window -->
     <activity
       android:name=".DesktopActivity"

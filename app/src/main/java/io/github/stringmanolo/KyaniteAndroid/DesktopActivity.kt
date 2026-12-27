@@ -2,6 +2,7 @@ package io.github.stringmanolo.KyaniteAndroid
 
 import android.app.Activity
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +20,9 @@ class DesktopActivity : Activity(), DesktopManager.Presenter {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 28 && prefs.getBoolean("gui_cutout", true)) window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         if (Cfg.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         setContentView(frame)

@@ -347,6 +347,10 @@ class SettingsActivity : Activity() {
         ui.check(p, "Use the camera cutout area in full screen", prefs.getBoolean("gui_cutout", true)) {
             prefs.edit().putBoolean("gui_cutout", it).apply()
         }
+        ui.check(p, "Real terminal transparency (uses more battery)", prefs.getBoolean("gui_real_alpha", false)) {
+            prefs.edit().putBoolean("gui_real_alpha", it).apply()
+            ui.toast("Applies the next time the desktop opens")
+        }
         clipboardSettings(p)
 
         ui.header(p, "Tools")

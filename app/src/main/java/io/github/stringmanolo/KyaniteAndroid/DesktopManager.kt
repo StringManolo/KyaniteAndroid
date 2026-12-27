@@ -471,7 +471,7 @@ object DesktopManager {
     /** First run on Kyanite: Openbox and xterm are installed with kpkg (the desktop binary does it, see src/deps.rs). */
     private fun installDependencies(ctx: Context, p: Plan, gen: Int) {
         val root = p.root!!
-        if (File(root, "usr/bin/openbox").exists() || File(root, "bin/openbox").exists()) return
+        if ((File(root, "usr/bin/openbox").exists() || File(root, "bin/openbox").exists()) && File(root, "usr/bin/urxvt").exists()) return
         message = "Installing Openbox (first run)…"
         val proc = ProotLauncher.startProcess(
             ctx, root, p.binds, p.fwScope,
@@ -564,7 +564,8 @@ object DesktopManager {
             val urxvt = File(root, "usr/bin/urxvt").exists()
             if (urxvt) File(root, "root/.urxvt/ext").apply { mkdirs() }.resolve("kyanite-clip").writeText(URXVT_CLIP)
             append(if (urxvt) "terminal = urxvt\n" else "terminal = xterm\n")
-            append("kpkg_packages = curl openbox xterm rxvt-unicode\n")
+            append("terminal_transparency = ").append(if (prefs.getBoolean("gui_real_alpha", false)) "real" else "wallpaper").append('\n')
+            append("kpkg_packages = curl openbox rxvt-unicode xcompmgr\n")
             append("wallpaper_auto = ").append(Cfg.guiWallAuto).append('\n')
             append("wallpaper_interval = ").append(minutes).append("m\n")
             append("wallpaper_mode = ").append(Cfg.guiWallMode).append('\n')

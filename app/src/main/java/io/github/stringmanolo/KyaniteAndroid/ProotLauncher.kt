@@ -98,7 +98,7 @@ object ProotLauncher {
         args += listOf(
             "-w", "/root",
             "/usr/bin/env", "-i",
-            "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
+            "HOME=/root", "USER=root", "LOGNAME=root", if (hasBash) "SHELL=/bin/bash" else "SHELL=/bin/sh",
             "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=C.UTF-8",
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             *display,
@@ -133,7 +133,7 @@ object ProotLauncher {
         argv += listOf(
             "-w", "/root",
             "/usr/bin/env", "-i",
-            "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
+            "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/sh",
             "TERM=xterm-256color", "LANG=C.UTF-8", "DISPLAY=:1",
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             *b.mitmEnv.toTypedArray(),

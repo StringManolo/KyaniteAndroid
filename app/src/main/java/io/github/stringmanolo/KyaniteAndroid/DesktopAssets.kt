@@ -24,9 +24,9 @@ import java.io.FileOutputStream
 object DesktopAssets {
     const val PACK = "gui/gui.tar.xz"
     private const val PACK_ID = "gui/gui.id"
-    /** Openbox + curl + xterm and their Debian dependencies for this ABI (optional, see installDepsIntoRoot). */
+    /** Openbox + curl + urxvt and their Debian dependencies for this ABI (optional, see installDepsIntoRoot). */
     const val DEPS = "gui/deps.tar.xz"
-    private val DEPS_MANUAL = listOf("curl", "openbox", "xterm")
+    private val DEPS_MANUAL = listOf("curl", "openbox", "rxvt-unicode", "xcompmgr")
     const val XLORIE = "libXlorie.so"
     const val DESKTOP = "libkyanite-desktop.so"
 
@@ -122,7 +122,7 @@ object DesktopAssets {
         FsUtil.exists(File(root, "usr/bin/openbox")) || FsUtil.exists(File(root, "bin/openbox"))
 
     /**
-     * Puts the pre-built Openbox pack (the exact output of `kpkg add curl openbox xterm`, made in CI) into the system,
+     * Puts the pre-built Openbox pack (the exact output of `kpkg add curl openbox rxvt-unicode xcompmgr`, made in CI) into the system,
      * so the first run needs no network and no package resolution. Returns true when Openbox is there afterwards.
      *
      *  - does nothing when Openbox is already installed, or when this build ships no pack (older releases): the caller
@@ -133,7 +133,9 @@ object DesktopAssets {
      *    it (otherwise `kpkg autoremove` would treat Openbox as an orphan).
      */
     fun installDepsIntoRoot(ctx: Context, root: File, progress: Progress): Boolean {
-        if (hasOpenbox(root)) return true
+        val hadOpenbox = hasOpenbox(root)
+        // older installs only have xterm: unpack again to add the new terminal (existing files are kept)
+        if (hadOpenbox && File(root, "usr/bin/urxvt").exists()) return true
         if (!hasAsset(ctx, DEPS)) return false
         progress(0, "Installing Openbox (no download)…")
         try {
@@ -147,7 +149,7 @@ object DesktopAssets {
             // nothing the system already had was replaced; drop the half-installed binary so the kpkg fallback
             // (DesktopManager.installDependencies, which looks for it) runs and completes the installation
             android.util.Log.w("DesktopAssets", "deps pack failed: $t")
-            FsUtil.deleteTree(File(root, "usr/bin/openbox"))
+            if (!hadOpenbox) FsUtil.deleteTree(File(root, "usr/bin/openbox"))
             return false
         }
         val manual = File(root, "var/lib/kpkg/manual")

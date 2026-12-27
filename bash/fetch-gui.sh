@@ -53,6 +53,9 @@ mkdir -p /tmp/kd/art && tar -xzf /tmp/kd/kyanite-desktop-wallpapers.tar.gz -C /t
 find /tmp/kd/art \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -exec cp {} "$WORK/wallpapers/" \;
 test -n "$(ls "$WORK/wallpapers")" || { echo "no wallpapers in the release" >&2; exit 1; }
 
+# the app compares this with the latest release to update the desktop without a new APK
+echo "$RESOLVED $ARCH" > "$ASSETS/desktop.tag"
+
 # 2b) Openbox & co. (optional asset of the same release, sha256-checked like the rest)
 HAVE_DEPS=0
 if grep -q " $DEPS\$" /tmp/kd/SHA256SUMS; then

@@ -41,6 +41,12 @@ object DesktopAssets {
         return out
     }
 
+    /** Null when the build does not say which desktop release it carries. */
+    fun updater(ctx: Context): DesktopUpdater? = try {
+        val (tag, arch) = ctx.assets.open("gui/desktop.tag").use { it.readBytes().toString(Charsets.UTF_8) }.trim().split(" ")
+        DesktopUpdater(File(ctx.filesDir, "desktop-update"), tag, arch)
+    } catch (e: Exception) { null }
+
     private fun packId(ctx: Context): String = try {
         ctx.assets.open(PACK_ID).use { it.readBytes().toString(Charsets.UTF_8).trim() }
     } catch (e: Exception) { "" }
@@ -86,13 +92,17 @@ object DesktopAssets {
      * Puts the rootfs-side pieces into the running system: the desktop binary (agent + command line) and the wallpapers.
      * Cheap when nothing changed. Never touches anything else in the system.
      */
-    fun installIntoRoot(ctx: Context, root: File) {
+    fun installIntoRoot(ctx: Context, root: File, downloaded: File? = null) {
         val gui = Paths.guiDir(ctx)
         val id = packId(ctx)
 
-        val bin = File(gui, "bin/kyanite-desktop")
+        val bin = downloaded ?: File(gui, "bin/kyanite-desktop")
         val dstBin = File(root, "usr/local/bin/kyanite-desktop")
-        if (!dstBin.exists() || dstBin.length() != bin.length()) copyFile(bin, dstBin, 493) // 0755
+        // Always copied (two releases may have the same size), and renamed into place: it may be running.
+        val tmp = File(root, "usr/local/bin/kyanite-desktop.new")
+        tmp.delete()
+        copyFile(bin, tmp, 493) // 0755
+        Os.rename(tmp.path, dstBin.path)
 
         val wallDst = File(root, "usr/share/kyanite-desktop/wallpapers")
         val marker = File(root, "usr/share/kyanite-desktop/.pack-id")

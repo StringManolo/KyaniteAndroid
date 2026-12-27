@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.util.Log
 import com.termux.x11.CmdEntryPoint
 import java.io.BufferedReader
+import android.os.SystemClock
 import java.io.File
 import java.io.InputStreamReader
 import java.util.Locale
@@ -46,6 +47,8 @@ object DesktopManager {
         private set
 
     private const val TAG = "DesktopManager"
+    /** Exit status of the desktop when "Update desktop" is pressed in the Store (RESTART_FOR_UPDATE there). */
+    private const val RESTART_FOR_UPDATE = 42
     private val main = Handler(Looper.getMainLooper())
 
     private var app: Context? = null
@@ -57,6 +60,10 @@ object DesktopManager {
     private var binder: IBinder? = null
     private var receiver: BroadcastReceiver? = null
     private var host: X11Host? = null
+    private var updater: DesktopUpdater? = null
+    /** The downloaded release in use; null: the desktop of the APK. */
+    private var downloaded: DesktopUpdater.Binaries? = null
+    private var shellStarted = 0L
     private val tail = ArrayDeque<String>()
     private val presenters = LinkedHashMap<String, Presenter>()
     private var shownBy: String? = null
@@ -227,7 +234,10 @@ object DesktopManager {
                 val progress: Progress = { pct, msg -> if (gen == generation) message = "$msg $pct%" }
                 val root = p.root!!
                 DesktopAssets.ensureUnpacked(ctx, progress)
-                DesktopAssets.installIntoRoot(ctx, root)
+                updater = DesktopAssets.updater(ctx)
+                downloaded = updater?.current()
+                DesktopAssets.installIntoRoot(ctx, root, downloaded?.rootfs)
+                updateMarker(root).delete()
                 DesktopAssets.installDepsIntoRoot(ctx, root, progress) // Openbox from the APK; installDependencies() is the fallback
                 writeConfig(root)
                 if (gen != generation) return@Thread
@@ -243,10 +253,16 @@ object DesktopManager {
                 startShell(ctx, root, gen)
                 if (gen != generation) return@Thread
                 setState(State.RUNNING)
+                checkForUpdate(root)
             } catch (t: Throwable) {
                 Log.w(TAG, "start failed", t)
                 if (gen == generation) {
                     killAll()
+                    if (downloaded != null) {
+                        rejectUpdate()
+                        main.post { if (gen == generation) start(p) }
+                        return@Thread
+                    }
                     setState(State.FAILED, t.message ?: t.javaClass.simpleName)
                 }
             }
@@ -278,6 +294,70 @@ object DesktopManager {
                 if (gen == generation) setState(State.FAILED, t.message ?: t.javaClass.simpleName)
             }
         }, "kyanite-desktop-restart").start()
+    }
+
+    // ------------------------------------------------------------------ newer desktop releases
+
+    /** The Store shows "Update desktop" while this file exists. */
+    private fun updateMarker(root: File) = File(root, "root/.cache/kyanite-desktop/update-ready")
+
+    private fun checkForUpdate(root: File) {
+        val u = updater ?: return
+        Thread({
+            try {
+                val tag = u.fetch() ?: return@Thread
+                log("desktop release $tag downloaded")
+                val marker = updateMarker(root)
+                marker.parentFile?.mkdirs()
+                marker.delete() // never write through a link made inside the system
+                marker.writeText(tag)
+            } catch (t: Throwable) {
+                log("desktop update check failed: ${t.message}")
+            }
+        }, "kyanite-desktop-update").start()
+    }
+
+    private fun rejectUpdate() {
+        log("desktop ${downloaded?.tag} does not start: back to the one of the app")
+        updater?.reject()
+        downloaded = null
+    }
+
+    /** Shell and agent again, with the release to use now. The X server and its window stay. */
+    private fun restartDesktop(p: Plan) {
+        val ctx = app ?: return
+        val gen = generation
+        val old = listOfNotNull(shellProc, agentProc)
+        shellProc = null
+        agentProc = null
+        Thread({
+            try {
+                for (proc in old) {
+                    proc.destroy()
+                    try {
+                        if (!proc.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) proc.destroyForcibly()
+                    } catch (_: NoSuchMethodError) { Thread.sleep(1500) } // before Android 8
+                }
+                if (gen != generation) return@Thread
+                for (n in listOf("ctl.sock", "agent.sock")) File(Paths.runDir(ctx), n).delete()
+                val root = p.root!!
+                downloaded = updater?.current()
+                DesktopAssets.installIntoRoot(ctx, root, downloaded?.rootfs)
+                updateMarker(root).delete()
+                startAgent(ctx, p, gen)
+                if (gen == generation) startShell(ctx, root, gen)
+            } catch (t: Throwable) {
+                Log.w(TAG, "restart for update failed", t)
+                if (gen != generation) return@Thread
+                if (downloaded != null) {
+                    rejectUpdate()
+                    main.post { if (gen == generation) restartDesktop(p) }
+                } else {
+                    killAll()
+                    setState(State.FAILED, t.message ?: t.javaClass.simpleName)
+                }
+            }
+        }, "kyanite-desktop-update-restart").start()
     }
 
     private fun killAll() {
@@ -422,7 +502,7 @@ object DesktopManager {
     // ------------------------------------------------------------------ native shell
 
     private fun startShell(ctx: Context, root: File, gen: Int) {
-        val exe = File(Paths.nativeLibDir(ctx), DesktopAssets.DESKTOP)
+        val exe = downloaded?.native ?: File(Paths.nativeLibDir(ctx), DesktopAssets.DESKTOP)
         val run = Paths.runDir(ctx)
         val pb = ProcessBuilder(exe.absolutePath, "start").redirectErrorStream(true)
         pb.directory(ctx.filesDir)
@@ -442,10 +522,21 @@ object DesktopManager {
         env["USER"] = "root"
         val proc = pb.start()
         shellProc = proc
+        shellStarted = SystemClock.elapsedRealtime()
         pump("desktop", proc) { code ->
             if (code != 0) DesktopDebug.nativeLog().lines().filter { it.isNotBlank() }.forEach { log("[desktop-native] $it") }
-            if (gen == generation && state == State.RUNNING && shellProc === proc) {
-                setState(State.FAILED, L.f("The desktop stopped (%s)", code))
+            main.post {
+                if (gen != generation || shellProc !== proc) return@post
+                val p = plan
+                val early = SystemClock.elapsedRealtime() - shellStarted < 20_000
+                if (p != null && code == RESTART_FOR_UPDATE) {
+                    restartDesktop(p)
+                } else if (p != null && code != 0 && early && downloaded != null) {
+                    rejectUpdate()
+                    restartDesktop(p)
+                } else if (state == State.RUNNING) {
+                    setState(State.FAILED, L.f("The desktop stopped (%s)", code))
+                }
             }
         }
     }

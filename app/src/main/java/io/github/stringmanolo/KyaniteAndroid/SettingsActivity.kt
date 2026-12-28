@@ -41,6 +41,7 @@ class SettingsActivity : Activity() {
     private var currentTab = "env"
     private var missingVm: List<String> = emptyList()
     private var expectReturn = false
+    private var envTaps = 0                 // 8 taps on the Environment tab show the diagnostics
     private var pinShowing = false
     private var pendingExport: Pair<SysInfo, String>? = null
     private var systemsList: LinearLayout? = null
@@ -72,7 +73,10 @@ class SettingsActivity : Activity() {
             val t = TextView(this).apply {
                 text = L.t(label); textSize = 14f; gravity = Gravity.CENTER
                 setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10)); tag = id
-                setOnClickListener { show(id) }
+                setOnClickListener {
+                    if (id == "env" && ++envTaps == 8) ui.toast("Diagnostics are now shown at the bottom of this tab.")
+                    show(id)
+                }
             }
             tabBar.addView(t)
         }
@@ -81,6 +85,7 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        InstallLog.add(this, "settings resumed, tab=$currentTab")
         expectReturn = false
         if (currentTab == "kbd") show("kbd")   // back from Android's keyboard screens
         if (AppLock.isLocked() && !pinShowing) {
@@ -95,6 +100,7 @@ class SettingsActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        InstallLog.add(this, "settings stopped")
         if (!expectReturn && !pinShowing) AppLock.onLeftForeground()
     }
 
@@ -128,7 +134,7 @@ class SettingsActivity : Activity() {
             "net" -> networkTab()
             "fw" -> firewallTab()
             "upd" -> updatesTab()
-            "kbd" -> KeyboardTab.build(this, ui, { expectReturn = true })
+            "kbd" -> KeyboardTab.build(this, ui, ::picker)
             else -> envTab()
         }
         content.removeAllViews()
@@ -218,8 +224,16 @@ class SettingsActivity : Activity() {
         }
         ui.note(p, "Like termux-setup-storage, but on demand. VM mode never has shared storage.")
 
-        ui.header(p, "Diagnostics")
-        ui.note(p, QemuLauncher.diagnose(this)).apply { typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true) }
+        if (envTaps >= 8) {
+            val report = QemuLauncher.diagnose(this) + "\n\n" + InstallLog.report(this)
+            ui.header(p, "Diagnostics")
+            ui.button(p, "Copy", 4) {
+                val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Kyanite diagnostics", report))
+                ui.toast("Copied")
+            }
+            ui.note(p, report).apply { typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true) }
+        }
         return p
     }
 
@@ -1204,6 +1218,10 @@ class SettingsActivity : Activity() {
                 }
             }
             REQ_INSTALL -> show("upd")
+            KeyboardTab.REQ_PERMISSION, KeyboardTab.REQ_INSTALL -> {
+                KeyboardTab.onResult(this, ui, requestCode, resultCode, ::picker)
+                show("kbd")
+            }
         }
     }
 

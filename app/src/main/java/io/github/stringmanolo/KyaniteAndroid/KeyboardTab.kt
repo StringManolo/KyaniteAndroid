@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.LinearLayout
 import org.json.JSONObject
 import java.io.File
 
@@ -18,33 +19,75 @@ object KeyboardTab {
     private const val LATEST = "https://api.github.com/repos/StringManolo/KyaniteKeyboard/releases/latest"
     private val config = Uri.parse("content://$PKG.config")
 
+    const val REQ_PERMISSION = 20
+    const val REQ_INSTALL = 21
+
+    /** While true nothing talks to the keyboard: its package may be half installed. */
+    @Volatile private var installing = false
+
     private fun installedVersion(ctx: Context): String? =
         try { ctx.packageManager.getPackageInfo(PKG, 0).versionName } catch (_: Exception) { null }
 
     fun isInstalled(ctx: Context) = installedVersion(ctx) != null
 
-    /** Gives the keyboard the desktop theme, if the user asked for it. Both apps use the same theme ids. */
-    fun syncTheme(ctx: Context) {
-        if (!Cfg.guiThemeKeyboard || !isInstalled(ctx)) return
-        try {
-            ctx.contentResolver.call(config, "set", null, Bundle().apply { putString("theme", Cfg.guiTheme) })
-        } catch (_: Exception) { }
+    /** Talks to the keyboard. It can start the keyboard's process, so never call it on the main thread. */
+    private fun call(ctx: Context, method: String, extras: Bundle? = null): Bundle? {
+        if (installing) { InstallLog.add(ctx, "provider $method skipped: installing"); return null }
+        InstallLog.add(ctx, "provider $method start")
+        return try {
+            ctx.contentResolver.call(config, method, null, extras).also { InstallLog.add(ctx, "provider $method done") }
+        } catch (e: Exception) {
+            InstallLog.add(ctx, "provider $method failed: $e")
+            null
+        }
     }
 
-    fun build(act: Activity, ui: Ui, leaving: () -> Unit): View {
+    private fun themeExtras() = Bundle().apply { putString("theme", Cfg.guiTheme) }
+
+    /** Gives the keyboard the desktop theme, if the user asked for it. Both apps use the same theme ids. */
+    fun syncTheme(ctx: Context) {
+        if (!Cfg.guiThemeKeyboard || installing || !isInstalled(ctx)) return
+        val app = ctx.applicationContext
+        Thread { call(app, "set", themeExtras()) }.start()
+    }
+
+    fun build(act: Activity, ui: Ui, launch: (Intent, Int) -> Unit): View {
         val p = ui.page()
         ui.header(p, "KyaniteKeyboard", 0)
-        if (!isInstalled(act)) {
-            ui.note(p, "A separate keyboard app with no permissions. It can be used in any app.")
-            ui.button(p, "Download and install") { install(act, ui, leaving) }
+        if (installing) {
+            ui.note(p, "The installer is open. Come back here when it finishes.")
+            ui.button(p, "Refresh status") { installing = false; redraw(p, act, ui, launch) }
             return p
         }
-        fun call(method: String, extras: Bundle? = null): Bundle? =
-            try { act.contentResolver.call(config, method, null, extras) } catch (_: Exception) { null }
-        fun set(fill: Bundle.() -> Unit) { call("set", Bundle().apply(fill)) }
+        val version = installedVersion(act)
+        InstallLog.add(act, "keyboard tab, installed=${version ?: "no"}")
+        if (version == null) {
+            ui.note(p, "A separate keyboard app with no permissions. It can be used in any app.")
+            ui.button(p, "Download and install") { install(act, ui, launch) }
+            return p
+        }
+        val box = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+        ui.note(box, "Loading…")
+        p.addView(box)
+        Thread {
+            if (Cfg.guiThemeKeyboard) call(act, "set", themeExtras()) // installed or changed after the box was ticked
+            val s = call(act, "get")
+            act.runOnUiThread { box.removeAllViews(); fill(box, s, act, ui, launch) }
+        }.start()
+        return p
+    }
 
-        syncTheme(act) // the keyboard may have been installed or changed after the box was ticked
-        val s = call("get")
+    private fun redraw(p: LinearLayout, act: Activity, ui: Ui, launch: (Intent, Int) -> Unit) {
+        val parent = p.parent as? android.view.ViewGroup ?: return
+        parent.removeAllViews()
+        parent.addView(build(act, ui, launch))
+    }
+
+    private fun fill(p: LinearLayout, s: Bundle?, act: Activity, ui: Ui, launch: (Intent, Int) -> Unit) {
+        fun set(put: Bundle.() -> Unit) {
+            val extras = Bundle().apply(put)
+            Thread { call(act, "set", extras) }.start()
+        }
         if (s == null) {
             ui.note(p, "The keyboard did not answer. Open it once and come back.")
         } else {
@@ -54,7 +97,7 @@ object KeyboardTab {
                 else -> "Not enabled in Android yet."
             })
         }
-        ui.button(p, "Enable or disable in Android") { leaving(); act.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        ui.button(p, "Enable or disable in Android") { launch(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), 0) }
         ui.button(p, "Choose default keyboard") {
             (act.getSystemService(Activity.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         }
@@ -73,18 +116,43 @@ object KeyboardTab {
             ui.check(p, "Vibrate on key press", s.getBoolean("vibrate")) { v -> set { putBoolean("vibrate", v) } }
         }
         p.addView(EditText(act).apply { hint = L.t("Try it here") })
-        ui.button(p, "Check for keyboard updates") { install(act, ui, leaving) }
-        return p
+        ui.button(p, "Check for keyboard updates") { install(act, ui, launch) }
     }
 
-    private fun install(act: Activity, ui: Ui, leaving: () -> Unit) {
-        if (!Updater.canInstall(act)) { leaving(); act.startActivity(Updater.permissionIntent(act)); return }
+    private fun install(act: Activity, ui: Ui, launch: (Intent, Int) -> Unit) {
+        val allowed = Updater.canInstall(act)
+        InstallLog.add(act, "install button, canInstall=$allowed")
+        // the permission comes first: nothing is downloaded or installed without it
+        if (!allowed) {
+            ui.confirm("Allow installing the keyboard",
+                "Android needs your permission before Kyanite can install the keyboard. On the next screen enable \"Allow from this source\" and press back.",
+                "Open Android settings") { launch(Updater.permissionIntent(act), REQ_PERMISSION) }
+            return
+        }
+        download(act, ui, launch)
+    }
+
+    fun onResult(act: Activity, ui: Ui, request: Int, result: Int, launch: (Intent, Int) -> Unit) {
+        if (request == REQ_PERMISSION) {
+            val allowed = Updater.canInstall(act)
+            InstallLog.add(act, "back from permission screen, canInstall=$allowed")
+            if (allowed) download(act, ui, launch)
+        } else if (request == REQ_INSTALL) {
+            installing = false
+            InstallLog.add(act, "installer closed, result=$result, installed=${installedVersion(act) ?: "no"}")
+        }
+    }
+
+    private fun download(act: Activity, ui: Ui, launch: (Intent, Int) -> Unit) {
         val current = installedVersion(act)
         var apk: File? = null
         var upToDate = false
-        ui.job(if (current == null) "Downloading keyboard" else "Checking for updates", job@{ _ ->
+        ui.job(if (current == null) "Downloading keyboard" else "Checking for updates", job@{ progress ->
+            InstallLog.add(act, "asking for the latest release, installed=${current ?: "no"}")
             val release = JSONObject(Downloader.text(LATEST))
-            if (current != null && !Updater.isNewer(release.getString("tag_name"), current)) {
+            val tag = release.getString("tag_name")
+            InstallLog.add(act, "latest release $tag")
+            if (current != null && !Updater.isNewer(tag, current)) {
                 upToDate = true
                 return@job
             }
@@ -92,12 +160,22 @@ object KeyboardTab {
             val url = (0 until assets.length()).map { assets.getJSONObject(it) }
                 .first { it.getString("name").endsWith(".apk") }.getString("browser_download_url")
             val out = File(File(act.cacheDir, "updates").apply { mkdirs() }, "keyboard.apk")
+            progress(0, "Downloading keyboard")
             Downloader.open(url).inputStream.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
-            check(act.packageManager.getPackageArchiveInfo(out.path, 0)?.packageName == PKG) { "unexpected APK" }
+            progress(100, "Downloading keyboard")
+            val info = act.packageManager.getPackageArchiveInfo(out.path, 0)
+            InstallLog.add(act, "downloaded ${out.length()} bytes, package=${info?.packageName} version=${info?.versionName}")
+            check(info?.packageName == PKG) { "unexpected APK" }
             apk = out
         }, { error ->
             val file = apk
-            if (error == null && file != null) { leaving(); act.startActivity(Updater.installIntent(act, file)) }
+            if (error != null) InstallLog.add(act, "download failed: $error")
+            if (error == null && file != null) {
+                installing = true
+                InstallLog.add(act, "opening the installer")
+                // without NEW_TASK, so that Android tells us when the installer closes
+                launch(Updater.installIntent(act, file).apply { flags = Intent.FLAG_GRANT_READ_URI_PERMISSION }, REQ_INSTALL)
+            }
             else if (error == null && upToDate) ui.toast(L.f("The keyboard is up to date (%s)", current))
             else ui.toast("Could not download the keyboard")
         })

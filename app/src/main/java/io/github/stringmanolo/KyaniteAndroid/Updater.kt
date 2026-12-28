@@ -64,7 +64,7 @@ object Updater {
     fun download(ctx: Context, r: Release, progress: (Int) -> Unit): File {
         val url = r.apkUrl ?: throw IOException("the release has no APK attached")
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
+        File(dir, "update.apk").delete()
         val out = File(dir, "update.apk")
         val c = Downloader.open(url)
         val total = c.contentLengthLong

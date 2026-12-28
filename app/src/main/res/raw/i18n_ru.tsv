@@ -751,3 +751,7 @@ The theme follows the desktop theme (Settings > Desktop).	Тема совпад�
 KyaniteKeyboard is not installed (Settings > Keyboard).	KyaniteKeyboard не установлена (Настройки > Клавиатура).
 The keyboard is up to date (%s)	Клавиатура обновлена до последней версии (%s)
 Run Tor (SOCKS proxy on port 9050)	Запустить Tor (SOCKS-прокси на порту 9050)
+Allow installing the keyboard	Разрешить установку клавиатуры
+Android needs your permission before Kyanite can install the keyboard. On the next screen enable "Allow from this source" and press back.	Android требует разрешения, чтобы Kyanite мог установить клавиатуру. На следующем экране включите «Разрешить из этого источника» и вернитесь назад.
+The installer is open. Come back here when it finishes.	Открыт установщик. Вернитесь сюда, когда он закончит.
+Diagnostics are now shown at the bottom of this tab.	Диагностика теперь показана внизу этой вкладки.

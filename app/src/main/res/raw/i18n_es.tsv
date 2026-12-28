@@ -751,3 +751,7 @@ The theme follows the desktop theme (Settings > Desktop).	El tema sigue al del e
 KyaniteKeyboard is not installed (Settings > Keyboard).	KyaniteKeyboard no está instalado (Ajustes > Teclado).
 The keyboard is up to date (%s)	El teclado está actualizado (%s)
 Run Tor (SOCKS proxy on port 9050)	Ejecutar Tor (proxy SOCKS en el puerto 9050)
+Allow installing the keyboard	Permitir instalar el teclado
+Android needs your permission before Kyanite can install the keyboard. On the next screen enable "Allow from this source" and press back.	Android necesita tu permiso para que Kyanite pueda instalar el teclado. En la siguiente pantalla activa "Permitir de esta fuente" y vuelve atrás.
+The installer is open. Come back here when it finishes.	El instalador está abierto. Vuelve aquí cuando termine.
+Diagnostics are now shown at the bottom of this tab.	El diagnóstico ya se muestra al final de esta pestaña.

@@ -33,6 +33,9 @@ class OverlayTerminalView(ctx: Context) : TerminalView(ctx, null) {
 
     private var mode: BarActionMode? = null
 
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? =
+        KeyboardBridge.terminal(this, outAttrs, super.onCreateInputConnection(outAttrs))
+
     override fun startActionMode(callback: ActionMode.Callback?): ActionMode? = begin(callback)
 
     override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? = begin(callback)

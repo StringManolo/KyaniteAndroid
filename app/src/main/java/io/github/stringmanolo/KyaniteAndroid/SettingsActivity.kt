@@ -82,6 +82,7 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         expectReturn = false
+        if (currentTab == "kbd") show("kbd")   // back from Android's keyboard screens
         if (AppLock.isLocked() && !pinShowing) {
             pinShowing = true
             content.visibility = View.INVISIBLE
@@ -127,6 +128,7 @@ class SettingsActivity : Activity() {
             "net" -> networkTab()
             "fw" -> firewallTab()
             "upd" -> updatesTab()
+            "kbd" -> KeyboardTab.build(this, ui, { expectReturn = true })
             else -> envTab()
         }
         content.removeAllViews()
@@ -1218,7 +1220,7 @@ class SettingsActivity : Activity() {
     companion object {
         const val EXTRA_TAB = "tab"
         private val TABS = listOf("env" to "Environment", "systems" to "Systems", "look" to "Appearance",
-            "gui" to "Desktop", "sec" to "Security", "net" to "Network", "fw" to "Firewall", "upd" to "Updates")
+            "gui" to "Desktop", "kbd" to "Keyboard", "sec" to "Security", "net" to "Network", "fw" to "Firewall", "upd" to "Updates")
         private const val REQ_PIN = 1
         private const val REQ_SETPIN = 2
         private const val REQ_DURESS = 3

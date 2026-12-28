@@ -90,6 +90,10 @@ public class LorieView extends FrameLayout implements InputStub {
     private final InputConnection mConnection = new BaseInputConnection(this, false) {
         private CharSequence currentComposingText = null;
 
+        @Override public boolean performPrivateCommand(String action, android.os.Bundle data) {
+            return io.github.stringmanolo.KyaniteAndroid.KeyboardBridge.x11(getContext(), action);
+        }
+
         // We can not inspect X windows and get currently edited text
         // or even check if currently focused element in window is editable.
         @Override public Editable getEditable() {
@@ -792,6 +796,7 @@ public class LorieView extends FrameLayout implements InputStub {
         else
             outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_NORMAL;
         outAttrs.actionLabel = "↵";
+        outAttrs.privateImeOptions = io.github.stringmanolo.KyaniteAndroid.KeyboardBridge.CLIP;
         // Note that IME_ACTION_NONE cannot be used as that makes it impossible to input newlines using the on-screen
         // keyboard on Android TV (see https://github.com/termux/termux-app/issues/221).
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN;

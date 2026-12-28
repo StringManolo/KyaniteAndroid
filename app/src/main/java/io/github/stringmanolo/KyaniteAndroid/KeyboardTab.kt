@@ -17,7 +17,7 @@ object KeyboardTab {
     private const val LATEST = "https://api.github.com/repos/StringManolo/KyaniteKeyboard/releases/latest"
     private val config = Uri.parse("content://$PKG.config")
 
-    fun build(act: Activity, ui: UiKit, leaving: () -> Unit): View {
+    fun build(act: Activity, ui: Ui, leaving: () -> Unit): View {
         val p = ui.page()
         ui.header(p, "KyaniteKeyboard", 0)
         val installed = try { act.packageManager.getPackageInfo(PKG, 0); true } catch (_: Exception) { false }
@@ -59,7 +59,7 @@ object KeyboardTab {
         return p
     }
 
-    private fun install(act: Activity, ui: UiKit, leaving: () -> Unit) {
+    private fun install(act: Activity, ui: Ui, leaving: () -> Unit) {
         if (!Updater.canInstall(act)) { leaving(); act.startActivity(Updater.permissionIntent(act)); return }
         var apk: File? = null
         ui.job("Downloading keyboard", { _ ->

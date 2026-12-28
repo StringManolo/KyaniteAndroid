@@ -317,7 +317,13 @@ class SettingsActivity : Activity() {
         )
         ui.spinner(p, themes.map { it.second }, themes.indexOfFirst { it.first == Cfg.guiTheme }.coerceAtLeast(0)) {
             // the theme brings its own wallpaper: the slideshow would replace it
-            Cfg.guiTheme = themes[it].first; Cfg.guiWallAuto = false; sendGui(true); show("gui")
+            Cfg.guiTheme = themes[it].first; Cfg.guiWallAuto = false; KeyboardTab.syncTheme(this); sendGui(true); show("gui")
+        }
+        ui.check(p, "Force this theme on the keyboard", Cfg.guiThemeKeyboard) {
+            Cfg.guiThemeKeyboard = it; KeyboardTab.syncTheme(this); show("gui")
+        }
+        if (Cfg.guiThemeKeyboard && !KeyboardTab.isInstalled(this)) {
+            ui.note(p, "KyaniteKeyboard is not installed (Settings > Keyboard).")
         }
         ui.label(p, "Size of panels and menus")
         val scales = listOf(100, 125, 150, 175, 200, 250)

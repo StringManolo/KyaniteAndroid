@@ -708,3 +708,45 @@ The launch agent did not start: %s	启动代理未能启动：%s
 The launch agent did not start in time	启动代理未能及时启动
 The desktop stopped (%s)	桌面已停止（%s）
 The app crashed while the desktop was on. The GUI was switched off; see Settings > Desktop > Show diagnostics.	桌面运行时应用崩溃了。GUI 已被关闭；请查看 设置 > 桌面 > 显示诊断信息。
+A separate keyboard app with no permissions. It can be used in any app.	独立的键盘应用，无需任何权限，可在任何应用中使用。
+Check for keyboard updates	检查键盘更新
+Choose default keyboard	选择默认键盘
+Clipboard	剪贴板
+Clipboard controls	剪贴板控制
+Copy all	全部复制
+Could not download the keyboard	无法下载键盘
+Download and install	下载并安装
+Downloading keyboard	正在下载键盘
+Enable or disable in Android	在 Android 中启用或停用
+Enabled, but another keyboard is selected.	已启用，但当前选择的是其他键盘。
+Gestures: how far apart in height the fingers may be	手势：手指之间允许的高度差
+Hold 3 fingers	三指长按
+Hold 4 fingers	四指长按
+It is your current keyboard.	这是当前使用的键盘。
+Keyboard	键盘
+Layout	布局
+No gesture	无手势
+No shortcut	无快捷键
+Not enabled in Android yet.	尚未在 Android 中启用。
+Notification with copy, paste and select (applies when the desktop opens)	带复制、粘贴和选择的通知（打开桌面时生效）
+Open the menu	打开菜单
+Press Ctrl or Alt + a key	按 Ctrl 或 Alt + 某个键
+Real terminal transparency (uses more battery)	终端真透明（更耗电）
+Remove	移除
+Screen	屏幕
+Select text	选择文本
+Select the text and use its Copy button.	请选中文本，然后使用其复制按钮。
+Shortcuts need a hardware keyboard. A gesture or shortcut belongs to one action only.	快捷键需要实体键盘。每个手势或快捷键只能用于一个操作。
+Show special keys	显示特殊按键
+Tap with 3 fingers	三指轻触
+Tap with 4 fingers	四指轻触
+Tap with 5 fingers	五指轻触
+The keyboard did not answer. Open it once and come back.	键盘没有响应。请打开一次键盘应用后再返回。
+This window did not give any text	此窗口未返回任何文本
+Try it here	在此试用
+Use the camera cutout area in full screen	全屏时使用摄像头挖孔区域
+Vibrate on key press	按键时振动
+Force this theme on the keyboard	将此主题应用到键盘
+The theme follows the desktop theme (Settings > Desktop).	主题跟随桌面主题（设置 > 桌面）。
+KyaniteKeyboard is not installed (Settings > Keyboard).	未安装 KyaniteKeyboard（设置 > 键盘）。
+The keyboard is up to date (%s)	键盘已是最新版本（%s）

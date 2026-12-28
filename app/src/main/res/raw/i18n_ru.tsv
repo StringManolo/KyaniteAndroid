@@ -708,3 +708,45 @@ The launch agent did not start: %s	Агент запуска не стартов
 The launch agent did not start in time	Агент запуска не стартовал вовремя
 The desktop stopped (%s)	Рабочий стол остановился (%s)
 The app crashed while the desktop was on. The GUI was switched off; see Settings > Desktop > Show diagnostics.	Приложение аварийно завершилось при включённом рабочем столе. GUI выключен; см. Настройки > Рабочий стол > Показать диагностику.
+A separate keyboard app with no permissions. It can be used in any app.	Отдельная клавиатура без разрешений. Работает в любом приложении.
+Check for keyboard updates	Проверить обновления клавиатуры
+Choose default keyboard	Выбрать клавиатуру по умолчанию
+Clipboard	Буфер обмена
+Clipboard controls	Управление буфером обмена
+Copy all	Копировать всё
+Could not download the keyboard	Не удалось скачать клавиатуру
+Download and install	Скачать и установить
+Downloading keyboard	Загрузка клавиатуры
+Enable or disable in Android	Включить или отключить в Android
+Enabled, but another keyboard is selected.	Включена, но выбрана другая клавиатура.
+Gestures: how far apart in height the fingers may be	Жесты: допустимое расстояние между пальцами по высоте
+Hold 3 fingers	Удерживать 3 пальца
+Hold 4 fingers	Удерживать 4 пальца
+It is your current keyboard.	Это ваша текущая клавиатура.
+Keyboard	Клавиатура
+Layout	Раскладка
+No gesture	Без жеста
+No shortcut	Без сочетания клавиш
+Not enabled in Android yet.	Ещё не включена в Android.
+Notification with copy, paste and select (applies when the desktop opens)	Уведомление с копированием, вставкой и выделением (применяется при открытии рабочего стола)
+Open the menu	Открыть меню
+Press Ctrl or Alt + a key	Нажмите Ctrl или Alt + клавишу
+Real terminal transparency (uses more battery)	Настоящая прозрачность терминала (больше расходует батарею)
+Remove	Удалить
+Screen	Экран
+Select text	Выделить текст
+Select the text and use its Copy button.	Выделите текст и нажмите его кнопку копирования.
+Shortcuts need a hardware keyboard. A gesture or shortcut belongs to one action only.	Для сочетаний нужна физическая клавиатура. Жест или сочетание назначается только одному действию.
+Show special keys	Показывать специальные клавиши
+Tap with 3 fingers	Касание 3 пальцами
+Tap with 4 fingers	Касание 4 пальцами
+Tap with 5 fingers	Касание 5 пальцами
+The keyboard did not answer. Open it once and come back.	Клавиатура не отвечает. Откройте её один раз и вернитесь.
+This window did not give any text	Это окно не передало текст
+Try it here	Попробуйте здесь
+Use the camera cutout area in full screen	Использовать область выреза камеры в полноэкранном режиме
+Vibrate on key press	Вибрация при нажатии
+Force this theme on the keyboard	Применить эту тему к клавиатуре
+The theme follows the desktop theme (Settings > Desktop).	Тема совпадает с темой рабочего стола (Настройки > Рабочий стол).
+KyaniteKeyboard is not installed (Settings > Keyboard).	KyaniteKeyboard не установлена (Настройки > Клавиатура).
+The keyboard is up to date (%s)	Клавиатура обновлена до последней версии (%s)

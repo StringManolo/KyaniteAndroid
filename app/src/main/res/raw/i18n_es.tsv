@@ -746,3 +746,7 @@ Check for keyboard updates	Buscar actualizaciones del teclado
 Downloading keyboard	Descargando teclado
 Could not download the keyboard	No se pudo descargar el teclado
 Select the text and use its Copy button.	Selecciona el texto y usa su botón Copiar.
+Force this theme on the keyboard	Forzar este tema en el teclado
+The theme follows the desktop theme (Settings > Desktop).	El tema sigue al del escritorio (Ajustes > Escritorio).
+KyaniteKeyboard is not installed (Settings > Keyboard).	KyaniteKeyboard no está instalado (Ajustes > Teclado).
+The keyboard is up to date (%s)	El teclado está actualizado (%s)

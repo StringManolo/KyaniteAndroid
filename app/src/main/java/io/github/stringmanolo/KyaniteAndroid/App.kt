@@ -83,6 +83,7 @@ object Cfg {
     var guiEnabled by BoolP("gui_enabled", false)
     var guiShow by StrP("gui_show", "NORMAL")              // FULLSCREEN | WINDOWED | NORMAL (see GuiShow)
     var guiTheme by StrP("gui_theme", "dojo")              // desktop and Store theme, see Settings > Desktop
+    var guiThemeKeyboard by BoolP("gui_theme_kbd", false)  // KyaniteKeyboard uses the desktop theme
     var guiScale by IntP("gui_scale", 150)                 // panel / menu scale, percent
     var guiTop by BoolP("gui_top", true)
     var guiBottom by BoolP("gui_bottom", true)

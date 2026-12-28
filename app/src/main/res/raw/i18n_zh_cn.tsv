@@ -750,3 +750,4 @@ Force this theme on the keyboard	将此主题应用到键盘
 The theme follows the desktop theme (Settings > Desktop).	主题跟随桌面主题（设置 > 桌面）。
 KyaniteKeyboard is not installed (Settings > Keyboard).	未安装 KyaniteKeyboard（设置 > 键盘）。
 The keyboard is up to date (%s)	键盘已是最新版本（%s）
+Run Tor (SOCKS proxy on port 9050)	运行 Tor（SOCKS 代理，端口 9050）

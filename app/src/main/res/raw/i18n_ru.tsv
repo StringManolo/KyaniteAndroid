@@ -750,3 +750,4 @@ Force this theme on the keyboard	Применить эту тему к клав�
 The theme follows the desktop theme (Settings > Desktop).	Тема совпадает с темой рабочего стола (Настройки > Рабочий стол).
 KyaniteKeyboard is not installed (Settings > Keyboard).	KyaniteKeyboard не установлена (Настройки > Клавиатура).
 The keyboard is up to date (%s)	Клавиатура обновлена до последней версии (%s)
+Run Tor (SOCKS proxy on port 9050)	Запустить Tor (SOCKS-прокси на порту 9050)

@@ -25,7 +25,7 @@ object KeyboardTab {
 
     /** Gives the keyboard the desktop theme, if the user asked for it. Both apps use the same theme ids. */
     fun syncTheme(ctx: Context) {
-        if (!Cfg.guiThemeKeyboard) return
+        if (!Cfg.guiThemeKeyboard || !isInstalled(ctx)) return
         try {
             ctx.contentResolver.call(config, "set", null, Bundle().apply { putString("theme", Cfg.guiTheme) })
         } catch (_: Exception) { }

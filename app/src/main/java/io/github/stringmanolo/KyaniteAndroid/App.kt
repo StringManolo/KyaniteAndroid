@@ -87,7 +87,7 @@ object Cfg {
     var guiTop by BoolP("gui_top", true)
     var guiBottom by BoolP("gui_bottom", true)
     var guiTerminal by BoolP("gui_terminal", true)         // open a terminal when the desktop starts
-    var guiWallAuto by BoolP("gui_wall_auto", true)
+    var guiWallAuto by BoolP("gui_wall_auto", false)
     var guiWallMinutes by IntP("gui_wall_minutes", 5)
     var guiWallMode by StrP("gui_wall_mode", "blur")       // blur | fill | fit
     var guiInput by StrP("gui_input", "2")                 // 1 touchpad | 2 touchscreen (tap = click) | 3 raw touch

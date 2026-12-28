@@ -306,16 +306,16 @@ class SettingsActivity : Activity() {
 
         ui.header(p, "Panels and wallpapers")
         ui.label(p, "Theme")
-        // id written to desktop.conf -> name. The panels only have dojo and kyanite so far (the others
-        // look like dojo there); Kyanite Store has all of them.
+        // id written to desktop.conf -> name. A theme sets the panels, the Store and the wallpaper.
         val themes = listOf(
             "dojo" to "Web Security Dojo (dark top, light bottom)", "kyanite" to "Kyanite (blue)",
-            "panel" to "Panel (Store)", "samurai" to "Samurái (Store)", "washi" to "Washi (Store)",
-            "sargadelos" to "Sargadelos (Store)", "cies" to "Illas Cíes (Store)",
-            "bandeira" to "Bandeira (Store)", "meigas" to "Meigas (Store)",
+            "panel" to "Panel", "samurai" to "Samurái", "washi" to "Washi",
+            "sargadelos" to "Sargadelos", "cies" to "Illas Cíes",
+            "bandeira" to "Bandeira", "meigas" to "Meigas",
         )
         ui.spinner(p, themes.map { it.second }, themes.indexOfFirst { it.first == Cfg.guiTheme }.coerceAtLeast(0)) {
-            Cfg.guiTheme = themes[it].first; sendGui(true)
+            // the theme brings its own wallpaper: the slideshow would replace it
+            Cfg.guiTheme = themes[it].first; Cfg.guiWallAuto = false; sendGui(true); show("gui")
         }
         ui.label(p, "Size of panels and menus")
         val scales = listOf(100, 125, 150, 175, 200, 250)

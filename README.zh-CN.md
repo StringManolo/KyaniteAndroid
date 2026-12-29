@@ -4,7 +4,9 @@
 
 面向高级用户的 Termux 替代方案：[**Kyanite**](https://github.com/StringManolo/Kyanite) 是一个小型、内存安全的 Rust Linux rootfs，内置 `kpkg` 和 Brush，可在 Android 上运行。项目基于 [KotlinApkTemplate](https://github.com/StringManolo/KotlinApkTemplate) 构建，并完全通过 GitHub Actions 编译。它是 [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android) 的一个分支。
 
-![Demo](KyaniteDemoGIF.gif)
+<p align="center">
+  <img src="KyaniteDemoGIF.gif" width="320" alt="Kyanite demo">
+</p>
 
 🌐 **[官方网站](https://stringmanolo.github.io/KyaniteAndroid/)** · 面向用户的介绍、截图、功能说明和下载指南。
 

@@ -6,7 +6,9 @@ A Termux alternative for advanced users: [**Kyanite**](https://github.com/String
 Rust rootfs with `kpkg` and Brush) on Android, built from the
 [KotlinApkTemplate](https://github.com/StringManolo/KotlinApkTemplate) and compiled entirely by GitHub Actions.
 
-![Demo](KyaniteDemoGIF.gif)
+<p align="center">
+  <img src="KyaniteDemoGIF.gif" width="320" alt="Kyanite demo">
+</p>
 
 🌐 **[Official website](https://stringmanolo.github.io/KyaniteAndroid/)** · User-friendly introduction, screenshots, features and download guide.
 

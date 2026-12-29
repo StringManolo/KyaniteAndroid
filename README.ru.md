@@ -4,7 +4,9 @@
 
 Альтернатива Termux для опытных пользователей: [**Kyanite**](https://github.com/StringManolo/Kyanite) — небольшая Linux-система rootfs с безопасным управлением памятью, написанная на Rust, с `kpkg` и Brush, работающая на Android. Создана на основе [KotlinApkTemplate](https://github.com/StringManolo/KotlinApkTemplate) и полностью собирается с помощью GitHub Actions. Форк проекта [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android).
 
-![Demo](KyaniteDemoGIF.gif)
+<p align="center">
+  <img src="KyaniteDemoGIF.gif" width="320" alt="Kyanite demo">
+</p>
 
 🌐 **[Официальный сайт](https://stringmanolo.github.io/KyaniteAndroid/)** · Введение для пользователей, скриншоты, возможности и инструкция по загрузке.
 

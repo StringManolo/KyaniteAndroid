@@ -755,3 +755,5 @@ Allow installing the keyboard	允许安装键盘
 Android needs your permission before Kyanite can install the keyboard. On the next screen enable "Allow from this source" and press back.	Kyanite 安装键盘前需要 Android 授权。请在下一个界面启用“允许来自此来源的应用”，然后返回。
 The installer is open. Come back here when it finishes.	安装程序已打开，完成后请返回此处。
 Diagnostics are now shown at the bottom of this tab.	诊断信息现已显示在本页底部。
+The desktop is still being prepared. Install the keyboard when it is running.	桌面仍在准备中。请在桌面运行后再安装键盘。
+Waiting for the keyboard installer…	正在等待键盘安装程序…

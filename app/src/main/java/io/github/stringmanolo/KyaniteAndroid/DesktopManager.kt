@@ -14,6 +14,7 @@ import com.termux.x11.CmdEntryPoint
 import java.io.BufferedReader
 import android.os.SystemClock
 import java.io.File
+import java.util.concurrent.CancellationException
 import java.io.InputStreamReader
 import java.util.Locale
 
@@ -234,28 +235,55 @@ object DesktopManager {
         setState(State.STARTING, "Preparing the desktop…")
         Thread({
             try {
-                val progress: Progress = { pct, msg -> if (gen == generation) message = "$msg $pct%" }
+                var traced = 0L
+                val progress: Progress = { pct, msg ->
+                    // switched off (or off and on again) meanwhile: stop unpacking, the newer start does it
+                    if (gen != generation) throw CancellationException("desktop start superseded")
+                    message = "$msg $pct%"
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - traced > 2000) { traced = now; trace(ctx, "$msg $pct%") }
+                }
                 val root = p.root!!
-                DesktopAssets.ensureUnpacked(ctx, progress)
-                updater = DesktopAssets.updater(ctx)
-                downloaded = updater?.current()
-                DesktopAssets.installIntoRoot(ctx, root, downloaded?.rootfs)
-                updateMarker(root).delete()
-                DesktopAssets.installDepsIntoRoot(ctx, root, progress) // Openbox from the APK; installDependencies() is the fallback
-                writeConfig(root)
+                // one start at a time: two of them would unpack over each other in the same directories
+                synchronized(prepareLock) {
+                    // never unpack while Android is installing the keyboard (see KeyboardTab.desktopBusy); the limit
+                    // is for an installer that never reports back
+                    var waited = 0
+                    while (KeyboardTab.installing && gen == generation && waited < 300) {
+                        message = "Waiting for the keyboard installer…"
+                        Thread.sleep(1000)
+                        waited++
+                    }
+                    if (gen != generation) return@Thread
+                    trace(ctx, "unpacking the desktop pack")
+                    DesktopAssets.ensureUnpacked(ctx, progress)
+                    updater = DesktopAssets.updater(ctx)
+                    downloaded = updater?.current()
+                    trace(ctx, "copying binary and wallpapers into the system")
+                    DesktopAssets.installIntoRoot(ctx, root, downloaded?.rootfs)
+                    updateMarker(root).delete()
+                    trace(ctx, "installing Openbox from the APK")
+                    DesktopAssets.installDepsIntoRoot(ctx, root, progress) // Openbox from the APK; installDependencies() is the fallback
+                    writeConfig(root)
+                }
                 if (gen != generation) return@Thread
 
+                trace(ctx, "starting the X server")
                 registerReceiver(ctx)
                 startServer(ctx, gen)
                 if (gen != generation) return@Thread
 
+                trace(ctx, "checking dependencies (kpkg if something is missing)")
                 installDependencies(ctx, p, gen)
+                trace(ctx, "starting sound")
                 AudioServer.start(ctx, progress, ::log)
                 if (gen != generation) { AudioServer.stop(ctx); return@Thread }
+                trace(ctx, "starting the desktop")
                 startAgent(ctx, p, gen)
                 startShell(ctx, root, gen)
                 if (gen != generation) return@Thread
                 setState(State.RUNNING)
+                trace(ctx, "running")
                 checkForUpdate(root)
             } catch (t: Throwable) {
                 Log.w(TAG, "start failed", t)
@@ -270,6 +298,15 @@ object DesktopManager {
                 }
             }
         }, "kyanite-desktop-start").start()
+    }
+
+    private val prepareLock = Any()
+
+    /** Synced to disk: after a freeze and reboot the last line says where it was (Settings, diagnostics). */
+    private fun trace(ctx: Context, step: String) {
+        val mem = android.app.ActivityManager.MemoryInfo()
+        (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mem)
+        InstallLog.add(ctx, "gui: $step (free ram ${mem.availMem shr 20} MB, free disk ${ctx.filesDir.usableSpace shr 20} MB)")
     }
 
     private fun stop() {

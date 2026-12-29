@@ -23,7 +23,19 @@ object KeyboardTab {
     const val REQ_INSTALL = 21
 
     /** While true nothing talks to the keyboard: its package may be half installed. */
-    @Volatile private var installing = false
+    @Volatile var installing = false
+        private set
+
+    /**
+     * Installing an APK while the desktop is being unpacked froze the whole device until the watchdog rebooted it,
+     * so the two never run together: this refuses the install, and the desktop waits for an open installer.
+     */
+    private fun desktopBusy(act: Activity, ui: Ui): Boolean {
+        if (DesktopManager.state != DesktopManager.State.STARTING) return false
+        InstallLog.add(act, "install refused: the desktop is starting")
+        ui.toast("The desktop is still being prepared. Install the keyboard when it is running.")
+        return true
+    }
 
     private fun installedVersion(ctx: Context): String? =
         try { ctx.packageManager.getPackageInfo(PKG, 0).versionName } catch (_: Exception) { null }
@@ -120,6 +132,7 @@ object KeyboardTab {
     }
 
     private fun install(act: Activity, ui: Ui, launch: (Intent, Int) -> Unit) {
+        if (desktopBusy(act, ui)) return
         val allowed = Updater.canInstall(act)
         InstallLog.add(act, "install button, canInstall=$allowed")
         // the permission comes first: nothing is downloaded or installed without it
@@ -171,10 +184,13 @@ object KeyboardTab {
             val file = apk
             if (error != null) InstallLog.add(act, "download failed: $error")
             if (error == null && file != null) {
-                installing = true
-                InstallLog.add(act, "opening the installer")
-                // without NEW_TASK, so that Android tells us when the installer closes
-                launch(Updater.installIntent(act, file).apply { flags = Intent.FLAG_GRANT_READ_URI_PERMISSION }, REQ_INSTALL)
+                // checked again: the desktop may have been switched on during the download
+                if (!desktopBusy(act, ui)) {
+                    installing = true
+                    InstallLog.add(act, "opening the installer")
+                    // without NEW_TASK, so that Android tells us when the installer closes
+                    launch(Updater.installIntent(act, file).apply { flags = Intent.FLAG_GRANT_READ_URI_PERMISSION }, REQ_INSTALL)
+                }
             }
             else if (error == null && upToDate) ui.toast(L.f("The keyboard is up to date (%s)", current))
             else ui.toast("Could not download the keyboard")

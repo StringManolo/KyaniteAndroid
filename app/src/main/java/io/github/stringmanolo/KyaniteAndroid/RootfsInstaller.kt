@@ -93,9 +93,17 @@ class RootfsInstaller(private val ctx: Context) {
                 }
                 e.isFile -> {
                     out.parentFile?.mkdirs()
+                    // written aside and renamed: a cut extraction must never leave a truncated file, because
+                    // keepExisting would take it for the system's own and never write it again
+                    val part = File(out.path + ".kya-part")
+                    FsUtil.deleteTree(part)
+                    FileOutputStream(part).use {
+                        // big files go to disk as they come, so that hundreds of MB are never waiting to be written
+                        if (tar.copyTo(it, 1 shl 16) >= (1 shl 20)) it.fd.sync()
+                    }
+                    Os.chmod(part.path, mode or 384) // |0600
                     FsUtil.deleteTree(out)
-                    FileOutputStream(out).use { tar.copyTo(it, 1 shl 16) }
-                    Os.chmod(out.path, mode or 384) // |0600
+                    Os.rename(part.path, out.path)
                 }
                 else -> { /* device nodes / fifos: skipped, proot binds /dev */ }
             }

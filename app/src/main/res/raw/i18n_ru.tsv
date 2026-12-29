@@ -755,5 +755,6 @@ Allow installing the keyboard	Разрешить установку клавиа
 Android needs your permission before Kyanite can install the keyboard. On the next screen enable "Allow from this source" and press back.	Android требует разрешения, чтобы Kyanite мог установить клавиатуру. На следующем экране включите «Разрешить из этого источника» и вернитесь назад.
 The installer is open. Come back here when it finishes.	Открыт установщик. Вернитесь сюда, когда он закончит.
 Diagnostics are now shown at the bottom of this tab.	Диагностика теперь показана внизу этой вкладки.
-The desktop is still being prepared. Install the keyboard when it is running.	Рабочий стол ещё готовится. Установите клавиатуру, когда он запустится.
+The desktop is still being prepared. Keyboard options are available when it finishes.	Рабочий стол ещё подготавливается. Настройки клавиатуры станут доступны после завершения.
+Waiting for the keyboard…	Ожидание клавиатуры…
 Waiting for the keyboard installer…	Ожидание установщика клавиатуры…

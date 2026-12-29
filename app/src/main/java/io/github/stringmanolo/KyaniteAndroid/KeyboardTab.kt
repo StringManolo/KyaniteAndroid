@@ -6,12 +6,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Settings > Keyboard: downloads KyaniteKeyboard and manages its settings through its ConfigProvider. */
 object KeyboardTab {
@@ -26,14 +28,21 @@ object KeyboardTab {
     @Volatile var installing = false
         private set
 
+    private const val BUSY = "The desktop is still being prepared. Keyboard options are available when it finishes."
+
+    /** Calls to the keyboard in progress: the desktop waits for them before unpacking. */
+    private val calls = AtomicInteger()
+    val talking get() = calls.get() > 0
+
     /**
-     * Installing an APK while the desktop is being unpacked froze the whole device until the watchdog rebooted it,
-     * so the two never run together: this refuses the install, and the desktop waits for an open installer.
+     * Installing or waking the keyboard while the desktop is being unpacked froze the whole device until the watchdog
+     * rebooted it, so the two never run together: the keyboard options are locked meanwhile, and the desktop waits
+     * for an open installer or a call in progress.
      */
-    private fun desktopBusy(act: Activity, ui: Ui): Boolean {
-        if (DesktopManager.state != DesktopManager.State.STARTING) return false
-        InstallLog.add(act, "install refused: the desktop is starting")
-        ui.toast("The desktop is still being prepared. Install the keyboard when it is running.")
+    fun desktopBusy(act: Activity, ui: Ui): Boolean {
+        if (!DesktopManager.preparing) return false
+        InstallLog.add(act, "keyboard option refused: the desktop is being prepared")
+        ui.toast(BUSY)
         return true
     }
 
@@ -45,12 +54,21 @@ object KeyboardTab {
     /** Talks to the keyboard. It can start the keyboard's process, so never call it on the main thread. */
     private fun call(ctx: Context, method: String, extras: Bundle? = null): Bundle? {
         if (installing) { InstallLog.add(ctx, "provider $method skipped: installing"); return null }
-        InstallLog.add(ctx, "provider $method start")
+        // counted before looking at the desktop, so that one of the two always sees the other
+        calls.incrementAndGet()
         return try {
-            ctx.contentResolver.call(config, method, null, extras).also { InstallLog.add(ctx, "provider $method done") }
+            if (DesktopManager.preparing) {
+                InstallLog.add(ctx, "provider $method skipped: preparing the desktop")
+                null
+            } else {
+                InstallLog.add(ctx, "provider $method start")
+                ctx.contentResolver.call(config, method, null, extras).also { InstallLog.add(ctx, "provider $method done") }
+            }
         } catch (e: Exception) {
             InstallLog.add(ctx, "provider $method failed: $e")
             null
+        } finally {
+            calls.decrementAndGet()
         }
     }
 
@@ -58,7 +76,7 @@ object KeyboardTab {
 
     /** Gives the keyboard the desktop theme, if the user asked for it. Both apps use the same theme ids. */
     fun syncTheme(ctx: Context) {
-        if (!Cfg.guiThemeKeyboard || installing || !isInstalled(ctx)) return
+        if (!Cfg.guiThemeKeyboard || installing || DesktopManager.preparing || !isInstalled(ctx)) return
         val app = ctx.applicationContext
         Thread { call(app, "set", themeExtras()) }.start()
     }
@@ -69,6 +87,11 @@ object KeyboardTab {
         if (installing) {
             ui.note(p, "The installer is open. Come back here when it finishes.")
             ui.button(p, "Refresh status") { installing = false; redraw(p, act, ui, launch) }
+            return p
+        }
+        if (DesktopManager.preparing) {
+            ui.note(p, BUSY)
+            ui.button(p, "Refresh status") { redraw(p, act, ui, launch) }
             return p
         }
         val version = installedVersion(act)
@@ -97,6 +120,7 @@ object KeyboardTab {
 
     private fun fill(p: LinearLayout, s: Bundle?, act: Activity, ui: Ui, launch: (Intent, Int) -> Unit) {
         fun set(put: Bundle.() -> Unit) {
+            if (desktopBusy(act, ui)) return
             val extras = Bundle().apply(put)
             Thread { call(act, "set", extras) }.start()
         }
@@ -109,9 +133,11 @@ object KeyboardTab {
                 else -> "Not enabled in Android yet."
             })
         }
-        ui.button(p, "Enable or disable in Android") { launch(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), 0) }
+        ui.button(p, "Enable or disable in Android") {
+            if (!desktopBusy(act, ui)) launch(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), 0)
+        }
         ui.button(p, "Choose default keyboard") {
-            (act.getSystemService(Activity.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+            if (!desktopBusy(act, ui)) (act.getSystemService(Activity.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         }
         if (s != null) {
             ui.header(p, "Layout")
@@ -127,7 +153,10 @@ object KeyboardTab {
             ui.check(p, "Show special keys", s.getBoolean("extra")) { v -> set { putBoolean("extra", v) } }
             ui.check(p, "Vibrate on key press", s.getBoolean("vibrate")) { v -> set { putBoolean("vibrate", v) } }
         }
-        p.addView(EditText(act).apply { hint = L.t("Try it here") })
+        p.addView(EditText(act).apply {
+            hint = L.t("Try it here")
+            setOnTouchListener { _, e -> e.action == MotionEvent.ACTION_DOWN && desktopBusy(act, ui) }
+        })
         ui.button(p, "Check for keyboard updates") { install(act, ui, launch) }
     }
 

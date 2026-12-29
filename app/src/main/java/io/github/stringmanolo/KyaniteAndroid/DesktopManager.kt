@@ -15,6 +15,7 @@ import java.io.BufferedReader
 import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicInteger
 import java.io.InputStreamReader
 import java.util.Locale
 
@@ -46,6 +47,11 @@ object DesktopManager {
         private set
     @Volatile var message = ""
         private set
+
+    /** Start threads that may still be unpacking: switching the GUI off does not stop one at once. */
+    private val unpacking = AtomicInteger()
+    /** The GUI is being extracted or installed. */
+    val preparing get() = state == State.STARTING || unpacking.get() > 0
 
     private const val TAG = "DesktopManager"
     /** Exit status of the desktop when "Update desktop" is pressed in the Store (RESTART_FOR_UPDATE there). */
@@ -246,25 +252,30 @@ object DesktopManager {
                 val root = p.root!!
                 // one start at a time: two of them would unpack over each other in the same directories
                 synchronized(prepareLock) {
-                    // never unpack while Android is installing the keyboard (see KeyboardTab.desktopBusy); the limit
-                    // is for an installer that never reports back
-                    var waited = 0
-                    while (KeyboardTab.installing && gen == generation && waited < 300) {
-                        message = "Waiting for the keyboard installer…"
-                        Thread.sleep(1000)
-                        waited++
+                    unpacking.incrementAndGet()
+                    try {
+                        // never unpack while Android is installing the keyboard (see KeyboardTab.desktopBusy); the limit
+                        // is for an installer that never reports back
+                        var waited = 0
+                        while ((KeyboardTab.installing || KeyboardTab.talking) && gen == generation && waited < 300) {
+                            message = if (KeyboardTab.installing) "Waiting for the keyboard installer…" else "Waiting for the keyboard…"
+                            Thread.sleep(1000)
+                            waited++
+                        }
+                        if (gen != generation) return@Thread
+                        trace(ctx, "unpacking the desktop pack")
+                        DesktopAssets.ensureUnpacked(ctx, progress)
+                        updater = DesktopAssets.updater(ctx)
+                        downloaded = updater?.current()
+                        trace(ctx, "copying binary and wallpapers into the system")
+                        DesktopAssets.installIntoRoot(ctx, root, downloaded?.rootfs)
+                        updateMarker(root).delete()
+                        trace(ctx, "installing Openbox from the APK")
+                        DesktopAssets.installDepsIntoRoot(ctx, root, progress) // Openbox from the APK; installDependencies() is the fallback
+                        writeConfig(root)
+                    } finally {
+                        unpacking.decrementAndGet()
                     }
-                    if (gen != generation) return@Thread
-                    trace(ctx, "unpacking the desktop pack")
-                    DesktopAssets.ensureUnpacked(ctx, progress)
-                    updater = DesktopAssets.updater(ctx)
-                    downloaded = updater?.current()
-                    trace(ctx, "copying binary and wallpapers into the system")
-                    DesktopAssets.installIntoRoot(ctx, root, downloaded?.rootfs)
-                    updateMarker(root).delete()
-                    trace(ctx, "installing Openbox from the APK")
-                    DesktopAssets.installDepsIntoRoot(ctx, root, progress) // Openbox from the APK; installDependencies() is the fallback
-                    writeConfig(root)
                 }
                 if (gen != generation) return@Thread
 
@@ -296,6 +307,9 @@ object DesktopManager {
                     }
                     setState(State.FAILED, t.message ?: t.javaClass.simpleName)
                 }
+            } finally {
+                // a theme chosen while the keyboard was locked reaches it now (does nothing if still preparing)
+                KeyboardTab.syncTheme(ctx)
             }
         }, "kyanite-desktop-start").start()
     }

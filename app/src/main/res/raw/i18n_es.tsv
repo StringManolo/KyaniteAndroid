@@ -755,5 +755,6 @@ Allow installing the keyboard	Permitir instalar el teclado
 Android needs your permission before Kyanite can install the keyboard. On the next screen enable "Allow from this source" and press back.	Android necesita tu permiso para que Kyanite pueda instalar el teclado. En la siguiente pantalla activa "Permitir de esta fuente" y vuelve atrás.
 The installer is open. Come back here when it finishes.	El instalador está abierto. Vuelve aquí cuando termine.
 Diagnostics are now shown at the bottom of this tab.	El diagnóstico ya se muestra al final de esta pestaña.
-The desktop is still being prepared. Install the keyboard when it is running.	El escritorio aún se está preparando. Instala el teclado cuando esté en marcha.
+The desktop is still being prepared. Keyboard options are available when it finishes.	El escritorio aún se está preparando. Las opciones del teclado estarán disponibles cuando termine.
+Waiting for the keyboard…	Esperando al teclado…
 Waiting for the keyboard installer…	Esperando al instalador del teclado…

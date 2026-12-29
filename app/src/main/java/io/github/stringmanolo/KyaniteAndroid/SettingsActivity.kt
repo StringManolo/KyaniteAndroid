@@ -334,8 +334,10 @@ class SettingsActivity : Activity() {
             Cfg.guiTheme = themes[it].first; Cfg.guiWallAuto = false; KeyboardTab.syncTheme(this); sendGui(true); show("gui")
         }
         ui.check(p, "Force this theme on the keyboard", Cfg.guiThemeKeyboard) {
-            Cfg.guiThemeKeyboard = it; KeyboardTab.syncTheme(this); show("gui")
-        }
+            // refused: the page is drawn again, with the box as it was
+            if (!KeyboardTab.desktopBusy(this, ui)) { Cfg.guiThemeKeyboard = it; KeyboardTab.syncTheme(this) }
+            show("gui")
+        }.isEnabled = !DesktopManager.preparing
         if (Cfg.guiThemeKeyboard && !KeyboardTab.isInstalled(this)) {
             ui.note(p, "KyaniteKeyboard is not installed (Settings > Keyboard).")
         }

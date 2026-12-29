@@ -77,20 +77,29 @@ Kyanite 可以监听公共端口，并转发到环境内运行的服务器，同
 
 ## 桌面（GUI，实验性）
 
-集成在应用中的图形桌面：**无需 Termux，也无需单独的 Termux:X11**。在 **设置 > 桌面** 中开启。它与你的终端会话并行运行（proot 下的 System 或 LiveCD，不适用于 VM 模式）。首次开启 GUI 时，会解压其文件，并在系统中安装 Openbox、curl 和 xterm（可能需要几分钟）。工作原理和代码结构：[应用中的 Kyanite Desktop](docs/DESKTOP.md)。桌面本身是 [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) 项目。
+集成在应用中的图形桌面：**无需 Termux，也无需单独的 Termux:X11**。在 **设置 > 桌面** 中开启。它与你的终端会话并行运行（proot 下的 System 或 LiveCD，不适用于 VM 模式）。首次开启 GUI 时，会解压其文件，并在系统中安装 Openbox、curl 和 urxvt（可能需要几分钟）。工作原理和代码结构：[应用中的 Kyanite Desktop](docs/DESKTOP.md)。桌面本身是 [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) 项目。
+
+![九款桌面主题](assets/desktop-themes.jpg)
+
+<p align="center">
+  <img src="assets/desktop-phone.jpg" width="80%" alt="手机竖屏与 KyaniteKeyboard">
+</p>
 
 - **三种显示方式：** *Normal*（使用 Kyanite 当前窗口，直到关闭 GUI）、*Windowed*（独立的悬浮窗口）或 *Fullscreen*（独立的全屏窗口）。
-- **面板：** 顶部面板（Applications、Places 和 System 菜单，时钟）和底部面板（任务栏和虚拟桌面），提供两种主题（Web Security Dojo 和 Kyanite）、100 % 到 250 % 的缩放、可选面板，以及启动时可选的终端。
+- **主题与面板：** 九款主题（`dojo`、`kyanite`、`panel`、`samurai`、`washi`、`sargadelos`、`cies`、`bandeira` 和 `meigas`）。每款主题都有自己的面板布局（菜单、启动器、窗口列表、虚拟桌面和时钟）、商店外观和壁纸，并适配竖屏。支持 100 % 到 250 % 缩放，启动时可选打开终端。
 - **壁纸：** 自动轮换（每 1 到 60 分钟），支持模糊背景、填充和适应三种模式。
 - **Kyanite Store：** 一键安装应用，无需显示终端。支持搜索、卸载按钮和安装队列（一次只执行一个软件包操作）。应用包括：SciTE、Visual Studio Code、Firefox ESR、Chromium、Google Chrome、Thunderbird、Geany、LibreOffice、GIMP、Burp Suite Community、Spotify 和 GitKraken。
-- **图标与启动器：** 显示桌面文件夹中的启动器、文件夹和文件图标，可通过「Add to desktop」把任意应用添加到桌面，也可以把启动器固定到顶部面板。
+- **图标与启动器：** 显示桌面文件夹中的启动器、文件夹和文件图标，可通过「Add to desktop」把任意应用添加到桌面，也可以把启动器固定到面板。
 - **文件管理器：** 内置，支持剪切、复制、粘贴、重命名、新建文件夹和文件、可恢复的回收站、隐藏文件和键盘快捷键。
 - **触摸屏上的右键点击：** 用两根手指同时点按该元素。
 - **全屏模式下的键盘：** 在全屏模式下，按返回键即可打开屏幕键盘。
 - **切换窗口模式：** 要退出全屏或切换到其他模式，请通过应用通知打开设置，然后前往 设置 > 桌面 > 打开方式。
 - **触摸输入：** 触控板、触摸屏（点按即在点按处点击）或面向 X 程序的原始触摸。
 - **声音：** PulseAudio 与桌面一同运行，因此 Chromium、Firefox 和 Spotify 等程序可以播放声音。可在 设置 > 桌面 > 声音 中开启或关闭。
-- **工具：** 重启桌面和显示诊断信息。如需更多选项，请在 Kyanite 内编辑 `~/.config/kyanite/desktop.conf`。
+- **终端：** urxvt，可设置颜色和不透明度。真实透明为可选功能，耗电更多。
+- **剪贴板：** 可通过多指手势、实体键盘快捷键或可选通知进行复制、粘贴、全部复制和选择文本。默认四指轻触打开菜单。
+- **KyaniteKeyboard：** 可选的独立键盘，不申请任何权限。在 **设置 > 键盘** 中安装；其主题可跟随桌面主题。
+- **工具：** 重启桌面。如需查看诊断信息，请在设置中点按环境标签页八次。如需更多选项，请在 Kyanite 内编辑 `~/.config/kyanite/desktop.conf`。
 
 限制：桌面仍处于实验阶段。目前没有 GPU 加速（应用使用软件渲染，因此繁重的图形和 WebGL 可能较慢）。完全关闭并重新打开应用后，GUI 选项可能会自动取消勾选；目前这是有意为之，以便在 GUI 崩溃时仍能使用应用。请在 设置 > 桌面 中重新启用。
 

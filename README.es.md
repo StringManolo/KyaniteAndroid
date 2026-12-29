@@ -77,20 +77,29 @@ Cuando está activado, el comando está disponible dentro del entorno para leer 
 
 ## Escritorio (GUI, experimental)
 
-Un escritorio gráfico integrado en la aplicación: **sin Termux y sin un Termux:X11 aparte**. Actívalo en **Ajustes > Escritorio**. Se ejecuta junto a tu sesión de terminal (System o LiveCD bajo proot, no en modo VM). La primera vez que se activa la GUI, se descomprimen sus archivos y se instalan Openbox, curl y xterm en el sistema (puede tardar unos minutos). Cómo funciona y el mapa del código: [Kyanite Desktop en la aplicación](docs/DESKTOP.md). El escritorio en sí es el proyecto [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop).
+Un escritorio gráfico integrado en la aplicación: **sin Termux y sin un Termux:X11 aparte**. Actívalo en **Ajustes > Escritorio**. Se ejecuta junto a tu sesión de terminal (System o LiveCD bajo proot, no en modo VM). La primera vez que se activa la GUI, se descomprimen sus archivos y se instalan Openbox, curl y urxvt en el sistema (puede tardar unos minutos). Cómo funciona y el mapa del código: [Kyanite Desktop en la aplicación](docs/DESKTOP.md). El escritorio en sí es el proyecto [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop).
+
+![Los nueve temas del escritorio](assets/desktop-themes.jpg)
+
+<p align="center">
+  <img src="assets/desktop-phone.jpg" width="80%" alt="En un móvil en vertical, con KyaniteKeyboard">
+</p>
 
 - **Tres formas de mostrarlo:** *Normal* (usa la ventana actual de Kyanite hasta que se desactiva la GUI), *Ventana* (su propia ventana flotante) o *Pantalla completa* (su propia ventana a pantalla completa).
-- **Paneles:** un panel superior (menús Applications, Places y System, reloj) y uno inferior (barra de tareas y escritorios virtuales), con dos temas (Web Security Dojo y Kyanite), escalado del 100 % al 250 %, paneles opcionales y un terminal opcional al iniciar.
+- **Temas y paneles:** nueve temas (`dojo`, `kyanite`, `panel`, `samurai`, `washi`, `sargadelos`, `cies`, `bandeira` y `meigas`). Cada uno tiene su propia distribución de paneles (menús, lanzadores, lista de ventanas, escritorios virtuales y reloj), aspecto de la tienda y fondo, y se adapta a pantallas en vertical. Escalado del 100 % al 250 % y un terminal opcional al iniciar.
 - **Fondos de pantalla:** cambio automático (cada 1 a 60 minutos) en modo desenfocado, rellenar o ajustar.
 - **Kyanite Store:** instala aplicaciones con un clic, sin terminal visible. Tiene buscador, botón de desinstalar y una cola de instalación (una operación de paquetes a la vez). Aplicaciones: SciTE, Visual Studio Code, Firefox ESR, Chromium, Google Chrome, Thunderbird, Geany, LibreOffice, GIMP, Burp Suite Community, Spotify y GitKraken.
-- **Iconos y lanzadores:** iconos de los lanzadores, carpetas y archivos de tu carpeta de escritorio, «Add to desktop» para cualquier aplicación y lanzadores anclados al panel superior.
+- **Iconos y lanzadores:** iconos de los lanzadores, carpetas y archivos de tu carpeta de escritorio, «Add to desktop» para cualquier aplicación y lanzadores anclados al panel.
 - **Gestor de archivos:** integrado, con cortar, copiar, pegar, renombrar, nueva carpeta y archivo, papelera con restauración, archivos ocultos y atajos de teclado.
 - **Clic derecho en la pantalla táctil:** pulsa con dos dedos a la vez sobre el elemento.
 - **Teclado en pantalla completa:** en modo Pantalla completa, pulsa Atrás para abrir el teclado en pantalla.
 - **Cambiar el modo de ventana:** para salir de la pantalla completa o cambiar a otro modo, usa la notificación de la aplicación para abrir los ajustes y ve a Ajustes > Escritorio > Cómo se abre.
 - **Entrada táctil:** panel táctil, pantalla táctil (un toque hace clic donde tocas) o toque directo para programas X.
 - **Sonido:** PulseAudio se ejecuta junto al escritorio, de modo que programas como Chromium, Firefox y Spotify pueden reproducir sonido. Se activa o desactiva en Ajustes > Escritorio > Sonido.
-- **Herramientas:** reiniciar el escritorio y mostrar diagnósticos. Edita `~/.config/kyanite/desktop.conf` dentro de Kyanite para más opciones.
+- **Terminal:** urxvt, con color y opacidad configurables. La transparencia real es opcional y gasta más batería.
+- **Portapapeles:** copiar, pegar, copiar todo y seleccionar texto con gestos de varios dedos, atajos de teclado físico o una notificación opcional. Por defecto, un toque con cuatro dedos abre el menú.
+- **KyaniteKeyboard:** un teclado aparte y opcional que no pide permisos. Se instala desde **Ajustes > Teclado**; su tema puede seguir al del escritorio.
+- **Herramientas:** reiniciar el escritorio. Para ver los diagnósticos, pulsa ocho veces la pestaña de entorno en Ajustes. Edita `~/.config/kyanite/desktop.conf` dentro de Kyanite para más opciones.
 
 Limitaciones: el escritorio es experimental. No hay aceleración por GPU (las aplicaciones usan renderizado por software, por lo que los gráficos pesados y WebGL pueden ir lentos). La opción GUI puede desmarcarse al cerrar completamente y volver a abrir la aplicación; por ahora es intencionado, para poder seguir usando la aplicación si la GUI falla. Vuelve a activarla en Ajustes > Escritorio.
 

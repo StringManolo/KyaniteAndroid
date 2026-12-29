@@ -84,20 +84,29 @@ When enabled, the command is available inside the environment to read the log an
 
 ## Desktop (GUI)
 
-A graphical desktop integrated in the app: **no Termux and no separate Termux:X11**. Switch it on in **Settings > Desktop**. It runs next to your terminal session (System or LiveCD under proot, not VM mode). The first time the GUI is switched on, its files are unpacked and Openbox, curl and xterm are installed in the system (this can take a few minutes). How it works and the code map: [Kyanite Desktop in the app](docs/DESKTOP.md). The desktop itself is the [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) project.
+A graphical desktop integrated in the app: **no Termux and no separate Termux:X11**. Switch it on in **Settings > Desktop**. It runs next to your terminal session (System or LiveCD under proot, not VM mode). The first time the GUI is switched on, its files are unpacked and Openbox, curl and urxvt are installed in the system (this can take a few minutes). How it works and the code map: [Kyanite Desktop in the app](docs/DESKTOP.md). The desktop itself is the [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) project.
+
+![The nine desktop themes](assets/desktop-themes.jpg)
+
+<p align="center">
+  <img src="assets/desktop-phone.jpg" width="80%" alt="On an upright phone, with KyaniteKeyboard">
+</p>
 
 - **Three ways to show it:** *Normal* (uses Kyanite's current window until the GUI is switched off), *Windowed* (its own floating window) or *Fullscreen* (its own full-screen window).
-- **Panels:** a top panel (Applications, Places and System menus, clock) and a bottom panel (taskbar and virtual desktops), with two themes (Web Security Dojo and Kyanite), scaling from 100 % to 250 %, optional panels and an optional terminal at startup.
+- **Themes and panels:** nine themes (`dojo`, `kyanite`, `panel`, `samurai`, `washi`, `sargadelos`, `cies`, `bandeira` and `meigas`). Each one has its own panel layout (menus, launchers, window list, virtual desktops and clock), Store look and wallpaper, and adapts to upright screens. Scaling goes from 100 % to 250 %, with an optional terminal at startup.
 - **Wallpapers:** automatic rotation (every 1 to 60 minutes) in blurred, fill or fit mode.
 - **Kyanite Store:** install apps with one click, without a visible terminal. It has search, an uninstall button and an install queue (one package operation at a time). Apps: SciTE, Visual Studio Code, Firefox ESR, Chromium, Google Chrome, Thunderbird, Geany, LibreOffice, GIMP, Burp Suite Community, Spotify, GitKraken, Evince, Xarchiver, Ristretto, MPV, SQLiteBrowser, FileZilla, Wireshark and OWASP ZAP.
-- **Icons and launchers:** icons for the launchers, folders and files of your desktop folder, "Add to desktop" for any application, and launchers pinned to the top panel.
+- **Icons and launchers:** icons for the launchers, folders and files of your desktop folder, "Add to desktop" for any application, and launchers pinned to the panel.
 - **File manager:** built in, with cut, copy, paste, rename, new folder and file, trash with restore, hidden files and keyboard shortcuts.
 - **Right click on the touchscreen:** tap with two fingers at the same time on the element.
 - **Keyboard in fullscreen:** in Fullscreen mode, press Back to open the on-screen keyboard.
 - **Changing the window mode:** to leave fullscreen or switch to another mode, use the app's notification to open Settings, then go to Settings > Desktop > How it opens.
 - **Touch input:** touchpad, touchscreen (a tap clicks where you tap) or raw touch for X programs.
 - **Sound:** PulseAudio runs next to the desktop, so programs such as Chromium, Firefox and Spotify can play sound. It can be switched on or off in Settings > Desktop > Sound.
-- **Tools:** restart the desktop and show diagnostics. Edit `~/.config/kyanite/desktop.conf` inside Kyanite for more options.
+- **Terminal:** urxvt, with configurable color and opacity. Real transparency is optional and uses more battery.
+- **Clipboard:** copy, paste, copy all and select text with multi-finger gestures, hardware keyboard shortcuts or an optional notification. By default, a four-finger tap opens the menu.
+- **KyaniteKeyboard:** an optional separate keyboard that asks for no permissions. Install it from **Settings > Keyboard**; its theme can follow the desktop theme.
+- **Tools:** restart the desktop. To see diagnostics, tap the Environment tab of Settings eight times. Edit `~/.config/kyanite/desktop.conf` inside Kyanite for more options.
 
 Limits: there is no GPU acceleration (applications use software rendering, so heavy graphics and WebGL can be slow). The GUI option may become unchecked after completely closing and reopening the app; this is intentional for now, to keep the app reachable if the GUI crashes. Enable it again in Settings > Desktop.
 

@@ -1,5 +1,5 @@
 # TODO
-
+- [ ] Hidde the launcher option unless the launcher is installed. (so its not shown for users without the launcher)
 - [ ] First green Actions build (fix compile errors; Termux terminal API signatures were written from memory)
 - [ ] Verify proot starts Kyanite on a real device (seccomp / `PROOT_NO_SECCOMP` fallback)
 - [ ] Verify VM mode on a real device (kernel image format, virtio modules, TCG JIT permissions)

@@ -325,7 +325,12 @@ class SettingsActivity : Activity() {
         ui.label(p, "Theme")
         // id written to desktop.conf -> name. A theme sets the panels, the Store and the wallpaper.
         val themes = listOf(
-            "dojo" to "Web Security Dojo (dark top, light bottom)", "kyanite" to "Kyanite (blue)",
+            "securitydojo" to "Security Dojo", "lagoa" to "Lagoa", "cristal" to "Cristal",
+            "fluido" to "Fluido", "mareira" to "Mareira", "pergameo" to "Pergameo",
+            "toxo" to "Toxo", "brote" to "Brote", "nacre" to "Nacre", "faro" to "Faro",
+            "ardora" to "Ardora", "beirado" to "Beirado", "constela" to "Constela",
+            "caballeros" to "Caballeros", "mago" to "Mago",
+            "dojo" to "道場 (Dojo)", "kyanite" to "Kyanite (blue)",
             "panel" to "Panel", "samurai" to "Samurái", "washi" to "Washi",
             "sargadelos" to "Sargadelos", "cies" to "Illas Cíes",
             "bandeira" to "Bandeira", "meigas" to "Meigas",

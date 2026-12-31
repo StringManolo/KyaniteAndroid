@@ -57,6 +57,20 @@ class ExtraKeysView @JvmOverloads constructor(
         )
     }
 
+    /** KyaniteKeyboard already has these keys: do not show them twice. */
+    fun redundant(): Boolean = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+        ?.startsWith("io.github.stringmanolo.KyaniteKeyboard") == true
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        // the keyboard may have been switched while we were away (the view is GONE, not detached, so this still runs)
+        if (hasWindowFocus) refreshVisibility()
+    }
+
+    fun refreshVisibility() {
+        visibility = if (redundant()) GONE else VISIBLE
+    }
+
     /** Derive the bar's colours from the terminal theme (bg = terminal background, fg = terminal foreground). */
     fun applyTheme(bgColor: Int, fg: Int) {
         colPanel = blend(bgColor, fg, 0.06f)

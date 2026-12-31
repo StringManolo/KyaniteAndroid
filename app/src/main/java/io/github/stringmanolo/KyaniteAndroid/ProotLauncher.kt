@@ -36,6 +36,12 @@ object ProotLauncher {
                 args += listOf("-b", "${fw.ctl}:/run/kyanite-firewall.sock", "-b", "${client.absolutePath}:/usr/local/bin/kyanite-firewall")
             }
         }
+        // the "phone" command: only while turned on in Settings, bind-mounted like the one above
+        if (Cfg.phoneCmd) {
+            val client = File(lib, "libkyanite-phone.so")
+            val socket = if (client.exists()) PhoneCtl.socket(ctx) else null
+            if (socket != null) args += listOf("-b", "$socket:/run/kyanite-phone.sock", "-b", "${client.absolutePath}:/usr/local/bin/phone")
+        }
         // HTTPS inspection: the programs must trust the Kyanite CA, so the certificate bundle they read is replaced (bound, not
         // written) by a copy that includes it. Only for sessions started with inspection on.
         val mitmEnv = ArrayList<String>()

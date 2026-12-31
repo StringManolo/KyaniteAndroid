@@ -11,6 +11,13 @@
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 
+  <!-- "phone wifi" and "phone bluetooth": install-time permissions, never asked. They only work from a targetSdk this low.
+       Everything that asks the user (contacts, SMS, calls...) belongs to KyaniteLauncher. -->
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+  <uses-permission android:name="android.permission.BLUETOOTH" />
+  <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+
   <application
     android:name=".App"
     android:allowBackup="false"

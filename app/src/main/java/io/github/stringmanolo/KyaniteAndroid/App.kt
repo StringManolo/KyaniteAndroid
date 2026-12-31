@@ -79,6 +79,9 @@ object Cfg {
     var fwCliWrite by BoolP("fw_cli_write", false)          // ...may it change rules, or only read?
     var fwCliConfirm by BoolP("fw_cli_confirm", true)       // ...and does every change ask the user first
 
+    // ---- the "phone" command inside the environments (see PhoneCtl)
+    var phoneCmd by BoolP("phone_cmd", false)
+
     // ---- desktop (GUI): see DesktopManager
     var guiEnabled by BoolP("gui_enabled", false)
     var guiShow by StrP("gui_show", "NORMAL")              // FULLSCREEN | WINDOWED | NORMAL (see GuiShow)

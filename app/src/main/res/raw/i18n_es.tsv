@@ -758,3 +758,6 @@ Diagnostics are now shown at the bottom of this tab.	El diagnóstico ya se muest
 The desktop is still being prepared. Keyboard options are available when it finishes.	El escritorio aún se está preparando. Las opciones del teclado estarán disponibles cuando termine.
 Waiting for the keyboard…	Esperando al teclado…
 Waiting for the keyboard installer…	Esperando al instalador del teclado…
+Phone commands	Comandos del teléfono
+Add the phone command to the environments	Añadir el comando phone a los entornos
+Control the phone from the terminal: run phone help inside. Takes effect in new sessions. Contacts, SMS, calls, brightness and notifications need KyaniteLauncher, which asks for those permissions.	Maneja el teléfono desde la terminal: ejecuta phone help dentro. Se aplica a las sesiones nuevas. Contactos, SMS, llamadas, brillo y notificaciones necesitan KyaniteLauncher, que es quien pide esos permisos.

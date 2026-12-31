@@ -234,6 +234,7 @@ class SettingsActivity : Activity() {
             }
             ui.note(p, report).apply { typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true) }
         }
+        phoneSection(p)
         return p
     }
 
@@ -1011,6 +1012,15 @@ class SettingsActivity : Activity() {
             }
         }
         return p
+    }
+
+    private fun phoneSection(p: LinearLayout) {
+        ui.header(p, "Phone commands")
+        ui.check(p, "Add the phone command to the environments", Cfg.phoneCmd) { Cfg.phoneCmd = it; show("env") }
+        ui.note(p, "Control the phone from the terminal: run phone help inside. Takes effect in new sessions. Contacts, SMS, calls, brightness and notifications need KyaniteLauncher, which asks for those permissions.")
+        if (Cfg.phoneCmd && !java.io.File(Paths.nativeLibDir(this), "libkyanite-phone.so").exists()) {
+            ui.note(p, "✗ This build of Kyanite does not include the command binary, so it will not appear.", 8)
+        }
     }
 
     private fun setLogEncryption(on: Boolean) {

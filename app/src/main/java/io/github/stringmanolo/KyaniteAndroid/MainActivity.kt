@@ -79,6 +79,7 @@ class MainActivity : Activity(), TerminalService.Listener, DesktopManager.Presen
     override fun onResume() {
         super.onResume()
         DesktopManager.register("terminal-activity", this)
+        extraKeys.refreshVisibility()
         expectReturn = false
         terminalView.onScreenUpdated()
         if (AppLock.isLocked()) {

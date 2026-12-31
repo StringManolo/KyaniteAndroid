@@ -86,6 +86,20 @@ runs:
         } >> build-info/proot-provenance.txt
         ls -l "$OUT"
 
+    - name: phone (client of the app's phone command, tools/kyanite-phone.c)
+      shell: bash
+      run: |
+        set -e
+        case "$KYANITE_ARCH" in
+          aarch64) ABI=arm64-v8a; CC=aarch64-linux-android24-clang ;;
+          armv7)   ABI=armeabi-v7a; CC=armv7a-linux-androideabi24-clang ;;
+        esac
+        NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+        OUT="app/src/main/jniLibs/$ABI/libkyanite-phone.so"
+        "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/$CC" -Os -Wall -ffreestanding -fno-builtin -fno-stack-protector \
+          -fno-pie -no-pie -nostdlib -static -s -o "$OUT" tools/kyanite-phone.c
+        file "$OUT"
+
     - name: QEMU + VM boot assets (packed in one xz, unpacked by the app on first VM use)
       if: inputs.with-vm == 'true' && inputs.arch == 'aarch64'
       shell: bash

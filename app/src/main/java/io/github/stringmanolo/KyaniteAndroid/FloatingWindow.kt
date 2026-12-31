@@ -232,6 +232,7 @@ class FloatingWindow(private val ctx: Context, private val host: Host) : Desktop
             Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(6) })
         inner.addView(termHolder, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         inner.addView(extraKeys, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        extraKeys.refreshVisibility()
         inner.addView(bottomBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
         panel.addView(inner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
@@ -308,7 +309,7 @@ class FloatingWindow(private val ctx: Context, private val host: Host) : Desktop
         }
         desktopHost = null
         terminalView.visibility = View.VISIBLE
-        extraKeys.visibility = View.VISIBLE
+        extraKeys.refreshVisibility()
     }
 
     override fun hasDesktop() = desktopHost != null

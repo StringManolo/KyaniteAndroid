@@ -183,6 +183,13 @@ object PhoneCtl {
             "device" -> device(ctx, io)
             "sensors" -> sensors(ctx, rest.joinToString(" "), io)
             "completion" -> io.say(completion())
+            "set" -> rawSettings(ctx, rest, io)
+            "permission" -> {
+                val name = rest.firstOrNull()
+                if (name !in PERMISSIONS) throw Fail("usage: phone permission ${PERMISSIONS.joinToString("|")}", 2)
+                confirmed(ctx, "grant", name!!, null, io)
+            }
+            "kyanite" -> kyanite(ctx, rest, io)
             else -> throw Fail("unknown command: ${args[0]}\nTry: phone help", 2)
         }
     }
@@ -414,6 +421,75 @@ object PhoneCtl {
         relay(ctx, "phone_status", null, io)
     }
 
+    private val PERMISSIONS = listOf("contacts", "sms", "sendsms", "calls", "system", "notifications", "dnd")
+    private val TABLES = listOf("system", "secure", "global")
+
+    /** Raw Android settings, like SetEdit. Reading needs nothing; writing is the launcher's, confirmed there. */
+    private fun rawSettings(ctx: Context, args: List<String>, io: Io) {
+        val usage = "usage: phone set list <system|secure|global> [text] | get <table> <key> | put <table> <key> <value>"
+        val table = args.getOrNull(1)
+        if (table !in TABLES) throw Fail(usage, 2)
+        val uri = Uri.parse("content://settings/$table")
+        when (args[0]) {
+            "list", "get" -> {
+                val wanted = args.getOrNull(2) ?: ""
+                if (args[0] == "get" && wanted.isEmpty()) throw Fail(usage, 2)
+                val out = ArrayList<String>()
+                ctx.contentResolver.query(uri, arrayOf("name", "value"), null, null, null)?.use {
+                    while (it.moveToNext()) {
+                        val name = it.getString(0) ?: continue
+                        if (if (args[0] == "get") name == wanted else name.contains(wanted, true))
+                            out.add(if (args[0] == "get") clean(it.getString(1)) else "${clean(name)}=${clean(it.getString(1))}")
+                    }
+                }
+                if (args[0] == "get" && out.isEmpty()) throw Fail("not set")
+                io.say(out.sorted().joinToString("\n"))
+            }
+            "put" -> {
+                val key = args.getOrNull(2) ?: throw Fail(usage, 2)
+                val value = args.drop(3).joinToString(" ")
+                confirmed(ctx, "set", table!!, "$key\n$value", io)
+            }
+            else -> throw Fail(usage, 2)
+        }
+    }
+
+    /** Looks only: nothing about security (firewall, storage, sudo) can be changed from inside an environment. */
+    private fun kyanite(ctx: Context, args: List<String>, io: Io) {
+        var cfg = AppConfig.load(ctx)
+        fun show() = io.say("theme   ${cfg.themeId}\nfont    ${cfg.fontSp}\nbold    ${if (cfg.fontBold) "on" else "off"}\n" +
+            "window  ${cfg.windowMode.name.lowercase()}\ngui     ${if (Cfg.guiEnabled) "on" else "off"}")
+        if (args.isEmpty()) return show()
+        if (args[0] == "themes") return io.say(Themes.ALL.joinToString("\n") { it.id })
+        var gui: Boolean? = null
+        // all are checked before any is applied
+        for (pair in args) {
+            val key = pair.substringBefore('=')
+            val value = pair.substringAfter('=', "")
+            when (key) {
+                "theme" -> cfg = cfg.copy(themeId = Themes.ALL.firstOrNull { it.id == value }?.id ?: throw Fail("see: phone kyanite themes", 2))
+                "font" -> cfg = cfg.copy(fontSp = value.toIntOrNull()?.takeIf { it in 6..40 } ?: throw Fail("font=6..40", 2))
+                "bold" -> cfg = cfg.copy(fontBold = onOff(value, "bold=on|off"))
+                "window" -> cfg = cfg.copy(windowMode = WindowMode.values().firstOrNull { it.name.equals(value, true) }
+                    ?: throw Fail("window=fullscreen|floating", 2))
+                "gui" -> gui = onOff(value, "gui=on|off")
+                else -> throw Fail("usage: phone kyanite [themes] | theme=… font=… bold=… window=… gui=…", 2)
+            }
+        }
+        if (cfg.windowMode == WindowMode.FLOATING && Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(ctx))
+            throw Fail("the floating window needs \"draw over other apps\"")
+        cfg.save(ctx)
+        ctx.startService(Intent(ctx, TerminalService::class.java).setAction(TerminalService.ACTION_APPLY)
+            .putExtra(TerminalService.EXTRA_RESTART, false))
+        if (gui != null) {
+            Cfg.guiEnabled = gui
+            ctx.startService(Intent(ctx, TerminalService::class.java).setAction(TerminalService.ACTION_GUI)
+                .putExtra(TerminalService.EXTRA_RESTART, false))
+        }
+        if (cfg.windowMode == WindowMode.FULLSCREEN) start(ctx, Intent(ctx, MainActivity::class.java))
+        show()
+    }
+
     private fun device(ctx: Context, io: Io) {
         fun gb(n: Long) = "%.1f GB".format(Locale.US, n / 1e9)
         val memory = android.app.ActivityManager.MemoryInfo()
@@ -459,7 +535,7 @@ object PhoneCtl {
 _phone() {
   local words="" cur="$d{COMP_WORDS[COMP_CWORD]}"
   case "$d{COMP_CWORD}:$d{COMP_WORDS[1]}:$d{COMP_WORDS[2]}" in
-    1:*) words="help status apps open info uninstall settings torch volume brightness battery wifi bluetooth ringer rotation font timeout device sensors contacts sms call notifications launcher completion" ;;
+    1:*) words="help status apps open info uninstall settings torch volume brightness battery wifi bluetooth ringer rotation font timeout device sensors contacts sms call notifications launcher completion set permission kyanite" ;;
     2:settings:*) words="${SCREENS.keys.joinToString(" ")}" ;;
     2:torch:*|2:wifi:*|2:bluetooth:*) words="on off" ;;
     2:volume:*) words="${STREAMS.keys.joinToString(" ")}" ;;
@@ -467,6 +543,10 @@ _phone() {
     2:ringer:*) words="normal vibrate silent" ;;
     2:rotation:*) words="auto portrait landscape" ;;
     2:sms:*) words="list send" ;;
+    2:set:*) words="list get put" ;;
+    3:set:*) words="system secure global" ;;
+    2:permission:*) words="${PERMISSIONS.joinToString(" ")}" ;;
+    2:kyanite:*) words="themes theme= font= bold= window= gui=" ;;
     2:launcher:*) words="status mode theme fullscreen rename hide unhide lock unlock" ;;
     3:launcher:mode) words="bar grid terminal" ;;
     3:launcher:theme) words="kyanite dojo panel samurai washi sargadelos cies bandeira meigas" ;;
@@ -513,6 +593,11 @@ phone: control this phone from the terminal
   phone launcher rename <app> = <new name>
   phone launcher hide|lock <app>
   phone launcher unhide|unlock <app>   the launcher asks for your PIN
+
+  phone kyanite [themes]            Kyanite's own look; change: theme=matrix font=14 window=floating gui=on
+  phone set list|get <system|secure|global> [key]
+  phone set put <table> <key> <value>   unlocked and confirmed in the launcher
+  phone permission <name>           ask for one of the launcher's permissions
 
   phone status                  what is allowed
 """.trim('\n')

@@ -81,6 +81,7 @@ object Cfg {
 
     // ---- the "phone" command inside the environments (see PhoneCtl)
     var phoneCmd by BoolP("phone_cmd", false)
+    var phoneSudo by BoolP("phone_sudo", true)              // ...and does every command ask the user first
 
     // ---- desktop (GUI): see DesktopManager
     var guiEnabled by BoolP("gui_enabled", false)

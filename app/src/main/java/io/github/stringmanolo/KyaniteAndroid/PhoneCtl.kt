@@ -7,6 +7,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.LocalServerSocket
@@ -129,6 +133,13 @@ object PhoneCtl {
             val code = try {
                 val ctx = app ?: throw Fail("Kyanite is not ready")
                 if (!Cfg.phoneCmd) throw Fail("Phone commands are turned off in Kyanite (Settings > Environment).", 3)
+                // help and completion do nothing, so they never ask (completion runs when every shell starts)
+                if (Cfg.phoneSudo && args.firstOrNull() !in listOf(null, "help", "-h", "--help", "completion")) {
+                    // the whole command is on screen: what is approved is what runs
+                    val command = clean("phone " + args.joinToString(" "))
+                    if (command.length > 600) throw Fail("command too long to review on screen", 2)
+                    confirm(ctx, "Run this phone command?", listOf(command))
+                }
                 run(ctx, args, io)
                 0
             } catch (e: Fail) {
@@ -168,6 +179,10 @@ object PhoneCtl {
             "call" -> confirmed(ctx, "call", phoneNumber(rest.joinToString("")), null, io)
             "notifications" -> relay(ctx, "phone_notifications", null, io)
             "launcher" -> launcher(ctx, rest, io)
+            "ringer", "rotation", "font", "timeout" -> relay(ctx, "phone_${args[0]}", rest.firstOrNull(), io)
+            "device" -> device(ctx, io)
+            "sensors" -> sensors(ctx, rest.joinToString(" "), io)
+            "completion" -> io.say(completion())
             else -> throw Fail("unknown command: ${args[0]}\nTry: phone help", 2)
         }
     }
@@ -234,7 +249,10 @@ object PhoneCtl {
         "battery" to Intent.ACTION_POWER_USAGE_SUMMARY, "location" to Settings.ACTION_LOCATION_SOURCE_SETTINGS,
         "security" to Settings.ACTION_SECURITY_SETTINGS, "date" to Settings.ACTION_DATE_SETTINGS,
         "language" to Settings.ACTION_LOCALE_SETTINGS, "keyboard" to Settings.ACTION_INPUT_METHOD_SETTINGS,
-        "accessibility" to Settings.ACTION_ACCESSIBILITY_SETTINGS, "about" to Settings.ACTION_DEVICE_INFO_SETTINGS
+        "accessibility" to Settings.ACTION_ACCESSIBILITY_SETTINGS, "about" to Settings.ACTION_DEVICE_INFO_SETTINGS,
+        "apn" to Settings.ACTION_APN_SETTINGS, "vpn" to "android.settings.VPN_SETTINGS", "accounts" to Settings.ACTION_SYNC_SETTINGS,
+        "notifications" to "android.settings.ALL_APPS_NOTIFICATION_SETTINGS", "defaults" to "android.settings.MANAGE_DEFAULT_APPS_SETTINGS",
+        "developer" to Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS
     )
 
     private fun settings(ctx: Context, name: String) {
@@ -305,6 +323,10 @@ object PhoneCtl {
         if (!(if (on) b.enable() else b.disable())) throw Fail("Android refused. Use: phone settings bluetooth")
     }
 
+    private fun confirm(ctx: Context, title: String, lines: List<String>) {
+        if (!Firewall.prompter(ctx).confirm("phone", title, lines, "PHONE · COMMAND")) throw Fail("Denied by the user.")
+    }
+
     private fun phoneNumber(s: String): String {
         val n = s.filter { it !in " -()" }
         if (n.isEmpty() || !n.all { it.isDigit() || it == '+' }) throw Fail("that is not a phone number", 2)
@@ -366,12 +388,22 @@ object PhoneCtl {
                 val out = ask(ctx, pkg, cmd, value.ifEmpty { null }, null).getString("out") ?: ""
                 if (out.isNotEmpty()) io.say(out)
             }
+            "fullscreen" -> {
+                val out = ask(ctx, pkg, cmd, value.ifEmpty { null }, null).getString("out") ?: ""
+                if (out.isNotEmpty()) io.say(out)
+            }
+            // phone launcher rename <app> = <new name>   (nothing after "=" restores it)
+            "rename" -> {
+                if ('=' !in value) throw Fail("usage: phone launcher rename <app> = <new name>", 2)
+                val app = find(ctx, value.substringBefore('=').trim())
+                ask(ctx, pkg, cmd, app.component.flattenToString(), Bundle().apply { putString("name", value.substringAfter('=').trim()) })
+            }
             "hide", "lock" -> ask(ctx, pkg, cmd, find(ctx, value).component.flattenToString(), null)
             "unhide", "unlock" -> {
                 launcherConfirm(ctx, pkg, cmd, find(ctx, value).component.flattenToString())
                 io.say("Confirm on the screen.")
             }
-            else -> throw Fail("usage: phone launcher status|mode|theme|hide|unhide|lock|unlock", 2)
+            else -> throw Fail("usage: phone launcher status|mode|theme|fullscreen|rename|hide|unhide|lock|unlock", 2)
         }
     }
 
@@ -380,6 +412,70 @@ object PhoneCtl {
         val pkg = launcherPackage(ctx) ?: return io.say("launcher       not installed")
         io.say("launcher       $pkg")
         relay(ctx, "phone_status", null, io)
+    }
+
+    private fun device(ctx: Context, io: Io) {
+        fun gb(n: Long) = "%.1f GB".format(Locale.US, n / 1e9)
+        val memory = android.app.ActivityManager.MemoryInfo()
+        (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(memory)
+        val disk = android.os.StatFs(ctx.filesDir.path)
+        val ips = java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { n -> n.inetAddresses.toList().filter { !it.isLinkLocalAddress }.map { "${n.name} ${it.hostAddress}" } }
+        io.say(listOf(
+            "model     ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})",
+            "android   ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            "patch     ${if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else "?"}",
+            "kernel    ${System.getProperty("os.version")}",
+            "abi       ${Build.SUPPORTED_ABIS.joinToString(" ")}",
+            "uptime    ${android.os.SystemClock.elapsedRealtime() / 3_600_000} h",
+            "memory    ${gb(memory.availMem)} free of ${gb(memory.totalMem)}",
+            "storage   ${gb(disk.availableBytes)} free of ${gb(disk.totalBytes)}",
+            "network   ${ips.joinToString("\n          ").ifEmpty { "none" }}"
+        ).joinToString("\n"))
+    }
+
+    /** Without a name, lists the sensors; with one, reads it once. */
+    private fun sensors(ctx: Context, name: String, io: Io) {
+        val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val all = sm.getSensorList(Sensor.TYPE_ALL)
+        if (name.isEmpty()) return io.say(all.joinToString("\n") { clean(it.name) })
+        val sensor = all.firstOrNull { it.name.contains(name, true) } ?: throw Fail("no sensor called \"$name\"")
+        val done = CountDownLatch(1)
+        var values: FloatArray? = null
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) { values = e.values.clone(); done.countDown() }
+            override fun onAccuracyChanged(s: Sensor, accuracy: Int) = Unit
+        }
+        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, Handler(Looper.getMainLooper()))
+        try { done.await(3, TimeUnit.SECONDS) } finally { sm.unregisterListener(listener) }
+        io.say("${clean(sensor.name)}: ${values?.joinToString("  ") ?: "no reading"}")
+    }
+
+    /** Sourced by the shell: eval "$(phone completion)". Fixed words only, so it needs no confirmation. */
+    private fun completion(): String {
+        val d = "$"
+        return """
+_phone() {
+  local words="" cur="$d{COMP_WORDS[COMP_CWORD]}"
+  case "$d{COMP_CWORD}:$d{COMP_WORDS[1]}:$d{COMP_WORDS[2]}" in
+    1:*) words="help status apps open info uninstall settings torch volume brightness battery wifi bluetooth ringer rotation font timeout device sensors contacts sms call notifications launcher completion" ;;
+    2:settings:*) words="${SCREENS.keys.joinToString(" ")}" ;;
+    2:torch:*|2:wifi:*|2:bluetooth:*) words="on off" ;;
+    2:volume:*) words="${STREAMS.keys.joinToString(" ")}" ;;
+    2:brightness:*) words="auto" ;;
+    2:ringer:*) words="normal vibrate silent" ;;
+    2:rotation:*) words="auto portrait landscape" ;;
+    2:sms:*) words="list send" ;;
+    2:launcher:*) words="status mode theme fullscreen rename hide unhide lock unlock" ;;
+    3:launcher:mode) words="bar grid terminal" ;;
+    3:launcher:theme) words="kyanite dojo panel samurai washi sargadelos cies bandeira meigas" ;;
+    3:launcher:fullscreen) words="on off" ;;
+  esac
+  COMPREPLY=($d(compgen -W "${d}words" -- "${d}cur"))
+}
+complete -F _phone phone
+""".trim('\n')
     }
 
     private val HELP = """
@@ -395,6 +491,12 @@ phone: control this phone from the terminal
   phone volume [media|ring|alarm|notification] [0-100]
   phone brightness [0-100|auto]
   phone battery
+  phone ringer [normal|vibrate|silent]
+  phone rotation [auto|portrait|landscape]
+  phone font [70-200]           system font size
+  phone timeout [seconds]       screen off
+  phone device                  model, versions, network, memory
+  phone sensors [name]
   phone wifi [on|off]
   phone bluetooth [on|off]
 
@@ -407,6 +509,8 @@ phone: control this phone from the terminal
   phone launcher status
   phone launcher mode [bar|grid|terminal]
   phone launcher theme [name]
+  phone launcher fullscreen [on|off]
+  phone launcher rename <app> = <new name>
   phone launcher hide|lock <app>
   phone launcher unhide|unlock <app>   the launcher asks for your PIN
 

@@ -1023,6 +1023,7 @@ class SettingsActivity : Activity() {
         ui.header(p, "Phone commands")
         ui.check(p, "Add the phone command to the environments", Cfg.phoneCmd) { Cfg.phoneCmd = it; show("env") }
         ui.note(p, "Control the phone from the terminal: run phone help inside. Takes effect in new sessions. Contacts, SMS, calls, brightness and notifications need KyaniteLauncher, which asks for those permissions.")
+        if (Cfg.phoneCmd) ui.check(p, "Sudo mode: ask before every phone command", Cfg.phoneSudo) { Cfg.phoneSudo = it }
         if (Cfg.phoneCmd && !java.io.File(Paths.nativeLibDir(this), "libkyanite-phone.so").exists()) {
             ui.note(p, "✗ This build of Kyanite does not include the command binary, so it will not appear.", 8)
         }

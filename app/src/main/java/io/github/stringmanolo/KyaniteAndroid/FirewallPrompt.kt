@@ -40,7 +40,7 @@ class FirewallPrompter(private val ctx: Context) {
     @Volatile private var closed = false
     private var counter = 0L
 
-    private class Pending(val id: Long, val label: String, val req: FwRequest?, val title: String, val lines: List<String>) {
+    private class Pending(val id: Long, val label: String, val req: FwRequest?, val title: String, val lines: List<String>, val tag: String = "FIREWALL · COMMAND") {
         val latch = CountDownLatch(1)
         @Volatile var answer: FwAnswer? = null
         var overlay: View? = null
@@ -77,9 +77,9 @@ class FirewallPrompter(private val ctx: Context) {
     }
 
     /** "Allow this change?" for the firewall command. Returns true only if the user allowed it. */
-    fun confirm(label: String, title: String, lines: List<String>): Boolean = synchronized(askLock) {
+    fun confirm(label: String, title: String, lines: List<String>, tag: String = "FIREWALL · COMMAND"): Boolean = synchronized(askLock) {
         if (closed) return@synchronized false
-        val p = Pending(++counter + 1_000_000_000L, label, null, title, lines)
+        val p = Pending(++counter + 1_000_000_000L, label, null, title, lines, tag)
         wait(p)
         p.answer?.verdict == FwVerdict.ALLOW
     }
@@ -182,7 +182,7 @@ class FirewallPrompter(private val ctx: Context) {
 
         // header: what asks, and for which environment
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        head.addView(FwUi.mono(ctx, "▌" + L.t(if (p.req != null) "FIREWALL" else "FIREWALL · COMMAND"), 13f, FwUi.ACCENT, bold = true),
+        head.addView(FwUi.mono(ctx, "▌" + L.t(if (p.req != null) "FIREWALL" else p.tag), 13f, FwUi.ACCENT, bold = true),
             LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(FwUi.mono(ctx, p.label, 11f, FwUi.DIM))
         root.addView(head)

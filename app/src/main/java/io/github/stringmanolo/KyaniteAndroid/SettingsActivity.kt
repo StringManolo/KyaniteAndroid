@@ -322,23 +322,7 @@ class SettingsActivity : Activity() {
         }
 
         ui.header(p, "Panels and wallpapers")
-        ui.label(p, "Theme")
-        // id written to desktop.conf -> name. A theme sets the panels, the Store and the wallpaper.
-        val themes = listOf(
-            "securitydojo" to "Security Dojo", "lagoa" to "Lagoa", "cristal" to "Cristal",
-            "fluido" to "Fluido", "mareira" to "Mareira", "pergameo" to "Pergameo",
-            "toxo" to "Toxo", "brote" to "Brote", "nacre" to "Nacre", "faro" to "Faro",
-            "ardora" to "Ardora", "beirado" to "Beirado", "constela" to "Constela",
-            "caballeros" to "Caballeros", "mago" to "Mago",
-            "dojo" to "道場 (Dojo)", "kyanite" to "Kyanite (blue)",
-            "panel" to "Panel", "samurai" to "Samurái", "washi" to "Washi",
-            "sargadelos" to "Sargadelos", "cies" to "Illas Cíes",
-            "bandeira" to "Bandeira", "meigas" to "Meigas",
-        )
-        ui.spinner(p, themes.map { it.second }, themes.indexOfFirst { it.first == Cfg.guiTheme }.coerceAtLeast(0)) {
-            // the theme brings its own wallpaper: the slideshow would replace it
-            Cfg.guiTheme = themes[it].first; Cfg.guiWallAuto = false; KeyboardTab.syncTheme(this); sendGui(true); show("gui")
-        }
+        ui.note(p, "The theme is chosen in Appearance.")
         ui.check(p, "Force this theme on the keyboard", Cfg.guiThemeKeyboard) {
             // refused: the page is drawn again, with the box as it was
             if (!KeyboardTab.desktopBusy(this, ui)) { Cfg.guiThemeKeyboard = it; KeyboardTab.syncTheme(this) }
@@ -621,6 +605,14 @@ class SettingsActivity : Activity() {
     }
 
     // ---- Appearance
+    /** KyaniteLauncher has the same themes with the same ids; it ignores this if it is not installed. */
+    private fun syncLauncherTheme() {
+        if (!Cfg.guiThemeLauncher) return
+        for (pkg in listOf("io.github.stringmanolo.KyaniteLauncher", "io.github.stringmanolo.KyaniteLauncher.debug")) {
+            runCatching { contentResolver.call(Uri.parse("content://$pkg.control"), "theme", Cfg.guiTheme, null) }
+        }
+    }
+
     private fun lookTab(): View {
         val p = ui.page()
         ui.header(p, "Language", 0)
@@ -630,6 +622,28 @@ class SettingsActivity : Activity() {
             relabel()
             show("look")
         }
+        ui.header(p, "Desktop and launcher theme")
+        ui.label(p, "Theme")
+        // id written to desktop.conf -> name. A theme sets the panels, the Store and the wallpaper.
+        val themes = listOf(
+            "securitydojo" to "Security Dojo", "lagoa" to "Lagoa", "cristal" to "Cristal",
+            "fluido" to "Fluido", "mareira" to "Mareira", "pergameo" to "Pergameo",
+            "toxo" to "Toxo", "brote" to "Brote", "nacre" to "Nacre", "faro" to "Faro",
+            "ardora" to "Ardora", "beirado" to "Beirado", "constela" to "Constela",
+            "caballeros" to "Caballeros", "mago" to "Mago",
+            "dojo" to "道場 (Dojo)", "kyanite" to "Kyanite (blue)",
+            "panel" to "Panel", "samurai" to "Samurái", "washi" to "Washi",
+            "sargadelos" to "Sargadelos", "cies" to "Illas Cíes",
+            "bandeira" to "Bandeira", "meigas" to "Meigas",
+        )
+        ui.spinner(p, themes.map { it.second }, themes.indexOfFirst { it.first == Cfg.guiTheme }.coerceAtLeast(0)) {
+            // the theme brings its own wallpaper: the slideshow would replace it
+            Cfg.guiTheme = themes[it].first; Cfg.guiWallAuto = false; KeyboardTab.syncTheme(this)
+            if (Cfg.guiEnabled) sendGui(true)
+            syncLauncherTheme()
+            show("look")
+        }
+        ui.check(p, "Use this theme on KyaniteLauncher too", Cfg.guiThemeLauncher) { Cfg.guiThemeLauncher = it; syncLauncherTheme() }
         ui.header(p, "Appearance")
         ui.note(p, "Changes apply instantly; the session is not restarted.")
         ui.label(p, "Colour scheme")

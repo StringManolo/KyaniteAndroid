@@ -764,3 +764,6 @@ Control the phone from the terminal: run phone help inside. Takes effect in new 
 Sudo mode: ask before every phone command	Modo sudo: preguntar antes de cada comando phone
 Run this phone command?	¿Ejecutar este comando phone?
 PHONE · COMMAND	TELÉFONO · COMANDO
+The theme is chosen in Appearance.	El tema se elige en Apariencia.
+Desktop and launcher theme	Tema del escritorio y del launcher
+Use this theme on KyaniteLauncher too	Usar este tema también en KyaniteLauncher

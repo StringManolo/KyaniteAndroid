@@ -80,6 +80,7 @@ object Cfg {
     var fwCliConfirm by BoolP("fw_cli_confirm", true)       // ...and does every change ask the user first
 
     // ---- the "phone" command inside the environments (see PhoneCtl)
+    var guiThemeLauncher by BoolP("gui_theme_launcher", true)  // the desktop theme also themes KyaniteLauncher
     var phoneCmd by BoolP("phone_cmd", false)
     var phoneSudo by BoolP("phone_sudo", true)              // ...and does every command ask the user first
 

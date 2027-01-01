@@ -172,7 +172,8 @@ object PhoneCtl {
             "volume" -> volume(ctx, rest, io)
             "brightness" -> relay(ctx, "phone_brightness", rest.firstOrNull(), io)
             "battery" -> io.say(battery(ctx))
-            "wifi" -> wifi(ctx, rest.firstOrNull(), io)
+            "wifi" -> if (rest.firstOrNull() == "scan") relay(ctx, "phone_wifiscan", null, io) else wifi(ctx, rest.firstOrNull(), io)
+            "recents" -> relay(ctx, "phone_recents", null, io)
             "bluetooth" -> bluetooth(rest.firstOrNull(), io)
             "contacts" -> relay(ctx, "phone_contacts", rest.joinToString(" "), io)
             "sms" -> sms(ctx, rest, io)
@@ -190,6 +191,7 @@ object PhoneCtl {
                 confirmed(ctx, "grant", name!!, null, io)
             }
             "kyanite" -> kyanite(ctx, rest, io)
+            "screen", "nightlight" -> relay(ctx, "phone_${args[0]}", rest.firstOrNull(), io)
             else -> throw Fail("unknown command: ${args[0]}\nTry: phone help", 2)
         }
     }
@@ -381,7 +383,8 @@ object PhoneCtl {
     }
 
     private fun launcherConfirm(ctx: Context, pkg: String, action: String, target: String, text: String? = null) {
-        start(ctx, Intent("$pkg.CONFIRM").setClassName(pkg, "io.github.stringmanolo.KyaniteLauncher.ConfirmActivity")
+        val ticket = ask(ctx, pkg, "ticket", action, null).getString("out")
+        start(ctx, Intent("$pkg.CONFIRM").putExtra("ticket", ticket).setClassName(pkg, "io.github.stringmanolo.KyaniteLauncher.ConfirmActivity")
             .putExtra("action", action).putExtra("target", target).putExtra("text", text))
     }
 
@@ -421,7 +424,7 @@ object PhoneCtl {
         relay(ctx, "phone_status", null, io)
     }
 
-    private val PERMISSIONS = listOf("contacts", "sms", "sendsms", "calls", "system", "notifications", "dnd")
+    private val PERMISSIONS = listOf("contacts", "sms", "sendsms", "calls", "system", "notifications", "dnd", "accessibility", "usage", "location")
     private val TABLES = listOf("system", "secure", "global")
 
     /** Raw Android settings, like SetEdit. Reading needs nothing; writing is the launcher's, confirmed there. */
@@ -535,15 +538,18 @@ object PhoneCtl {
 _phone() {
   local words="" cur="$d{COMP_WORDS[COMP_CWORD]}"
   case "$d{COMP_CWORD}:$d{COMP_WORDS[1]}:$d{COMP_WORDS[2]}" in
-    1:*) words="help status apps open info uninstall settings torch volume brightness battery wifi bluetooth ringer rotation font timeout device sensors contacts sms call notifications launcher completion set permission kyanite" ;;
+    1:*) words="help status apps open info uninstall settings torch volume brightness battery wifi bluetooth ringer rotation font timeout device sensors contacts sms call notifications launcher completion set permission kyanite screen nightlight recents" ;;
     2:settings:*) words="${SCREENS.keys.joinToString(" ")}" ;;
-    2:torch:*|2:wifi:*|2:bluetooth:*) words="on off" ;;
+    2:wifi:*) words="on off scan" ;;
+    2:torch:*|2:bluetooth:*) words="on off" ;;
     2:volume:*) words="${STREAMS.keys.joinToString(" ")}" ;;
     2:brightness:*) words="auto" ;;
     2:ringer:*) words="normal vibrate silent" ;;
     2:rotation:*) words="auto portrait landscape" ;;
     2:sms:*) words="list send" ;;
     2:set:*) words="list get put" ;;
+    2:screen:*) words="lock power recents back home notifications quick shot" ;;
+    2:nightlight:*) words="off" ;;
     3:set:*) words="system secure global" ;;
     2:permission:*) words="${PERMISSIONS.joinToString(" ")}" ;;
     2:kyanite:*) words="themes theme= font= bold= window= gui=" ;;
@@ -575,9 +581,12 @@ phone: control this phone from the terminal
   phone rotation [auto|portrait|landscape]
   phone font [70-200]           system font size
   phone timeout [seconds]       screen off
+  phone screen lock|power|recents|back|home|notifications|quick|shot
+  phone nightlight [off|0-60]   blue light filter
   phone device                  model, versions, network, memory
   phone sensors [name]
-  phone wifi [on|off]
+  phone wifi [on|off|scan]
+  phone recents                 apps used today
   phone bluetooth [on|off]
 
   phone contacts [text]

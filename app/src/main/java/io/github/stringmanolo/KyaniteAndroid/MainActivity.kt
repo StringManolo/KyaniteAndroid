@@ -76,6 +76,24 @@ class MainActivity : Activity(), TerminalService.Listener, DesktopManager.Presen
         bound = bindService(i, connection, Context.BIND_AUTO_CREATE)
     }
 
+    /** As the terminal of KyaniteLauncher, this screen is home: Back closes the keyboard but does not leave it. */
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(terminalView.windowToken, 0)
+        if (!isLauncherTerminal()) super.onBackPressed()
+    }
+
+    private fun isLauncherTerminal(): Boolean {
+        // without a running session Back keeps working, so a broken system never traps anybody
+        if (service?.session == null) return false
+        val home = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            ?.activityInfo?.packageName ?: return false
+        if (!home.startsWith("io.github.stringmanolo.KyaniteLauncher")) return false
+        return runCatching {
+            contentResolver.call(android.net.Uri.parse("content://$home.control"), "mode", null, null)?.getString("out") == "terminal"
+        }.getOrDefault(false)
+    }
+
     override fun onResume() {
         super.onResume()
         DesktopManager.register("terminal-activity", this)

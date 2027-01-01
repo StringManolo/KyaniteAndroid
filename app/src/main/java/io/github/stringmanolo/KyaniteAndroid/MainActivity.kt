@@ -70,6 +70,7 @@ class MainActivity : Activity(), TerminalService.Listener, DesktopManager.Presen
         registerForContextMenu(terminalView)
         extraKeys.sessionProvider = { service?.session }
         applyAppearance(AppConfig.load(this)) // must run before a session is attached
+        findViewById<View>(android.R.id.content).viewTreeObserver.addOnGlobalLayoutListener { fitScreen() }
 
         val i = Intent(this, TerminalService::class.java)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
@@ -94,8 +95,39 @@ class MainActivity : Activity(), TerminalService.Listener, DesktopManager.Presen
         }.getOrDefault(false)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyStatusBar()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyStatusBar() {
+        window.decorView.systemUiVisibility =
+            if (Cfg.hideStatusBar) View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY else 0
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = if (Cfg.hideStatusBar) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+        }
+    }
+
+    /** A full screen window is not resized for the keyboard: pad what it covers, and the camera notch. */
+    private fun fitScreen() {
+        val content = findViewById<View>(android.R.id.content)
+        var top = 0
+        var bottom = 0
+        if (Cfg.hideStatusBar) {
+            val frame = android.graphics.Rect().also { content.getWindowVisibleDisplayFrame(it) }
+            val at = IntArray(2).also { content.getLocationOnScreen(it) }
+            val covered = at[1] + content.height - frame.bottom
+            if (covered > content.height * 0.15f) bottom = covered
+            if (Build.VERSION.SDK_INT >= 28) top = content.rootWindowInsets?.displayCutout?.safeInsetTop ?: 0
+        }
+        if (content.paddingTop != top || content.paddingBottom != bottom) content.setPadding(0, top, 0, bottom)
+    }
+
     override fun onResume() {
         super.onResume()
+        applyStatusBar()
         DesktopManager.register("terminal-activity", this)
         extraKeys.refreshVisibility()
         expectReturn = false

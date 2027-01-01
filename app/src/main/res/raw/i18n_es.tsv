@@ -761,9 +761,10 @@ Waiting for the keyboard installer…	Esperando al instalador del teclado…
 Phone commands	Comandos del teléfono
 Add the phone command to the environments	Añadir el comando phone a los entornos
 Control the phone from the terminal: run phone help inside. Takes effect in new sessions. Contacts, SMS, calls, brightness and notifications need KyaniteLauncher, which asks for those permissions.	Maneja el teléfono desde la terminal: ejecuta phone help dentro. Se aplica a las sesiones nuevas. Contactos, SMS, llamadas, brillo y notificaciones necesitan KyaniteLauncher, que es quien pide esos permisos.
-Sudo mode: ask before every phone command	Modo sudo: preguntar antes de cada comando phone
+Sudo mode: ask before phone commands (an approval lasts 5 minutes)	Modo sudo: preguntar antes de los comandos phone (cada permiso dura 5 minutos)
 Run this phone command?	¿Ejecutar este comando phone?
 PHONE · COMMAND	TELÉFONO · COMANDO
 The theme is chosen in Appearance.	El tema se elige en Apariencia.
 Desktop and launcher theme	Tema del escritorio y del launcher
 Use this theme on KyaniteLauncher too	Usar este tema también en KyaniteLauncher
+Hide Android's status bar (swipe from the top to see it)	Ocultar la barra de estado de Android (desliza desde arriba para verla)

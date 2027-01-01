@@ -98,6 +98,9 @@ object PhoneCtl {
 
     private class Fail(message: String, val code: Int = 1) : Exception(message)
 
+    private const val SUDO_MS = 5 * 60_000L
+    @Volatile private var sudoUntil = 0L
+
     private fun readLine(inp: InputStream): String? {
         val buf = ByteArrayOutputStream()
         while (true) {
@@ -134,11 +137,13 @@ object PhoneCtl {
                 val ctx = app ?: throw Fail("Kyanite is not ready")
                 if (!Cfg.phoneCmd) throw Fail("Phone commands are turned off in Kyanite (Settings > Environment).", 3)
                 // help and completion do nothing, so they never ask (completion runs when every shell starts)
-                if (Cfg.phoneSudo && args.firstOrNull() !in listOf(null, "help", "-h", "--help", "completion")) {
+                if (Cfg.phoneSudo && android.os.SystemClock.elapsedRealtime() >= sudoUntil && args.firstOrNull() !in listOf(null, "help", "-h", "--help", "completion")) {
                     // the whole command is on screen: what is approved is what runs
                     val command = clean("phone " + args.joinToString(" "))
                     if (command.length > 600) throw Fail("command too long to review on screen", 2)
-                    confirm(ctx, "Run this phone command?", listOf(command))
+                    confirm(ctx, "Allow phone commands for 5 minutes?", listOf(command))
+                    // like sudo: one approval lasts a while. SMS, calls, unlocking... still ask every time.
+                    sudoUntil = android.os.SystemClock.elapsedRealtime() + SUDO_MS
                 }
                 run(ctx, args, io)
                 0
@@ -163,11 +168,13 @@ object PhoneCtl {
             "help", "-h", "--help" -> io.say(HELP)
             "status" -> status(ctx, io)
             "apps" -> apps(ctx, rest.joinToString(" "), io)
-            "open" -> open(ctx, rest.joinToString(" "))
+            "open" -> if (rest.firstOrNull() == "settings") settings(ctx, rest.getOrNull(1) ?: "") else open(ctx, rest.joinToString(" "))
             "info" -> start(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${find(ctx, rest.joinToString(" ")).pkg}")))
             // Android shows its own confirmation
             "uninstall" -> start(ctx, Intent(Intent.ACTION_DELETE, Uri.parse("package:${find(ctx, rest.joinToString(" ")).pkg}")))
-            "settings" -> settings(ctx, rest.firstOrNull() ?: "")
+            "settings" -> if (rest.firstOrNull() in CHANGEABLE) run(ctx, rest, io)
+                else throw Fail("usage: phone settings ${CHANGEABLE.joinToString("|")} [value]\nScreens: phone open settings [screen]. " +
+                    "The rest (data, airplane...) needs root or ADB.", 2)
             "torch" -> torch(ctx, rest.firstOrNull())
             "volume" -> volume(ctx, rest, io)
             "brightness" -> relay(ctx, "phone_brightness", rest.firstOrNull(), io)
@@ -195,6 +202,8 @@ object PhoneCtl {
             else -> throw Fail("unknown command: ${args[0]}\nTry: phone help", 2)
         }
     }
+
+    private val CHANGEABLE = listOf("wifi", "bluetooth", "brightness", "volume", "rotation", "timeout", "font", "ringer")
 
     private fun start(ctx: Context, intent: Intent) {
         // Android 10+ silently drops activity starts from an app that is not visible, unless it may draw over others.
@@ -539,7 +548,9 @@ _phone() {
   local words="" cur="$d{COMP_WORDS[COMP_CWORD]}"
   case "$d{COMP_CWORD}:$d{COMP_WORDS[1]}:$d{COMP_WORDS[2]}" in
     1:*) words="help status apps open info uninstall settings torch volume brightness battery wifi bluetooth ringer rotation font timeout device sensors contacts sms call notifications launcher completion set permission kyanite screen nightlight recents" ;;
-    2:settings:*) words="${SCREENS.keys.joinToString(" ")}" ;;
+    2:settings:*) words="${CHANGEABLE.joinToString(" ")}" ;;
+    2:open:*) words="settings" ;;
+    3:open:settings) words="${SCREENS.keys.joinToString(" ")}" ;;
     2:wifi:*) words="on off scan" ;;
     2:torch:*|2:bluetooth:*) words="on off" ;;
     2:volume:*) words="${STREAMS.keys.joinToString(" ")}" ;;
@@ -555,7 +566,7 @@ _phone() {
     2:kyanite:*) words="themes theme= font= bold= window= gui=" ;;
     2:launcher:*) words="status mode theme fullscreen rename hide unhide lock unlock" ;;
     3:launcher:mode) words="bar grid terminal" ;;
-    3:launcher:theme) words="kyanite dojo panel samurai washi sargadelos cies bandeira meigas" ;;
+    3:launcher:theme) words="kyanite dojo panel samurai washi sargadelos cies bandeira meigas securitydojo lagoa cristal fluido mareira pergameo toxo brote nacre faro ardora beirado constela caballeros mago" ;;
     3:launcher:fullscreen) words="on off" ;;
   esac
   COMPREPLY=($d(compgen -W "${d}words" -- "${d}cur"))
@@ -571,7 +582,8 @@ phone: control this phone from the terminal
   phone open <app>              open an app (name or package)
   phone info <app>              its page in Android settings
   phone uninstall <app>         Android asks you to confirm
-  phone settings [screen]       open Android settings (wifi, sound, display, battery, data, airplane...)
+  phone settings <name> [value] read or change: wifi, bluetooth, brightness, volume, rotation, timeout, font, ringer
+  phone open settings [screen]  open Android settings (wifi, sound, display, battery, data, airplane...)
 
   phone torch on|off
   phone volume [media|ring|alarm|notification] [0-100]
